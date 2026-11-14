@@ -454,6 +454,124 @@ describe('cerrarFase de una liguilla (liga + eliminatoria)', () => {
   });
 });
 
+describe('cerrarFase de grupos + eliminatorias', () => {
+  const GRUPOS = fase({ tipo: 'grupos', lineaDeCorte: 2 });
+  const ELIMINATORIA = fase({
+    id: 11,
+    tipo: 'eliminacion',
+    orden: 2,
+    estado: 'pendiente',
+  });
+
+  // Grupo 1 = 11, 12, 13; grupo 2 = 21, 22, 23 (el número final es la posición).
+  const enGrupo = (grupo: number, id: number, posicion: number) => ({
+    ...fila(id, posicion, 9 - posicion),
+    grupo,
+  });
+  const tabla = (): FilaPosicion[] => [
+    enGrupo(1, 11, 1),
+    enGrupo(1, 12, 2),
+    enGrupo(1, 13, 3),
+    enGrupo(2, 21, 1),
+    enGrupo(2, 22, 2),
+    enGrupo(2, 23, 3),
+  ];
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    obtenerTorneoMock.mockResolvedValue(torneo());
+    buscarFaseMock.mockResolvedValue(GRUPOS);
+    pendientesLigaMock.mockResolvedValue(0);
+    empatesMock.mockResolvedValue({
+      faseId: FASE_ID,
+      lineaDeCorte: 2,
+      empates: [],
+    });
+    porOrdenMock.mockResolvedValue(ELIMINATORIA);
+    tablaMock.mockResolvedValue({ filas: tabla(), jugados: [] });
+    cerrarYActivarMock.mockResolvedValue({
+      fase: fase({ estado: 'cerrada' }),
+      faseSiguiente: { ...ELIMINATORIA, estado: 'activa' },
+    });
+  });
+
+  const partidosGuardados = () => cerrarYActivarMock.mock.calls[0]?.[2] ?? [];
+
+  it('cierra los grupos y activa la eliminatoria', async () => {
+    const resultado = await cerrarFase(TORNEO_ID, FASE_ID, USUARIO_ID);
+
+    expect(cerrarYActivarMock).toHaveBeenCalledWith(
+      FASE_ID,
+      ELIMINATORIA.id,
+      expect.any(Array)
+    );
+    expect(cerrarFaseMock).not.toHaveBeenCalled();
+    expect(resultado.faseSiguiente?.estado).toBe('activa');
+  });
+
+  it('cruza 1.° del grupo 1 contra 2.° del grupo 2 y viceversa', async () => {
+    await cerrarFase(TORNEO_ID, FASE_ID, USUARIO_ID);
+
+    const primeraRonda = partidosGuardados().filter((p) => p.ronda === 1);
+    expect(primeraRonda.map((p) => [p.equipoAId, p.equipoBId])).toEqual([
+      [11, 22],
+      [12, 21],
+    ]);
+  });
+
+  it('deja afuera al 3.° de cada grupo y no hay byes', async () => {
+    await cerrarFase(TORNEO_ID, FASE_ID, USUARIO_ID);
+
+    const ids = partidosGuardados().flatMap((p) => [p.equipoAId, p.equipoBId]);
+    expect(ids).not.toContain(13);
+    expect(ids).not.toContain(23);
+    expect(partidosGuardados().filter((p) => p.ganadorId !== null)).toEqual([]);
+  });
+
+  it('arma el cuadro a ida y vuelta si la eliminatoria lo pide', async () => {
+    porOrdenMock.mockResolvedValue({ ...ELIMINATORIA, idaYVuelta: true });
+
+    await cerrarFase(TORNEO_ID, FASE_ID, USUARIO_ID);
+
+    expect(partidosGuardados().map((p) => p.instancia)).toContain(
+      'semifinal_ida'
+    );
+  });
+
+  it('responde 409 si algún grupo tiene menos equipos que el corte', async () => {
+    tablaMock.mockResolvedValue({
+      filas: tabla().filter((f) => f.equipoId !== 22 && f.equipoId !== 23),
+      jugados: [],
+    });
+
+    const error = await errorAlCerrar();
+
+    expect(error.statusCode).toBe(409);
+    expect(cerrarYActivarMock).not.toHaveBeenCalled();
+  });
+
+  it('responde 409 si la cantidad de grupos no es potencia de 2', async () => {
+    tablaMock.mockResolvedValue({
+      filas: [...tabla(), enGrupo(3, 31, 1), enGrupo(3, 32, 2)],
+      jugados: [],
+    });
+
+    const error = await errorAlCerrar();
+
+    expect(error.statusCode).toBe(409);
+    expect(cerrarYActivarMock).not.toHaveBeenCalled();
+  });
+
+  it('responde 409 si los grupos no tienen línea de corte', async () => {
+    buscarFaseMock.mockResolvedValue(
+      fase({ tipo: 'grupos', lineaDeCorte: null })
+    );
+
+    expect((await errorAlCerrar()).statusCode).toBe(409);
+    expect(cerrarYActivarMock).not.toHaveBeenCalled();
+  });
+});
+
 describe('calcularVentajasDeDesempate', () => {
   it('da la mayor ventaja al primero y 0 al último', () => {
     const grupo = [fila(1, 1, 6), fila(2, 1, 6), fila(3, 1, 6)];

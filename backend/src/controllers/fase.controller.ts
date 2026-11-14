@@ -16,7 +16,7 @@ const usuarioIdDe = (req: Request): number => {
  * Cierra una fase (sin cuerpo): sus resultados quedan bloqueados. Solo se puede
  * con todos los partidos jugados y sin empates relevantes. Responde 200 con
  * { fase, faseSiguiente }: la fase ya cerrada y, si el formato sigue con otra
- * (liguilla: la eliminatoria), esa fase ya activa y con su cuadro armado; null
+ * (liguilla o grupos: la eliminatoria), esa fase ya activa y con su cuadro armado; null
  * si no hay fase siguiente.
  */
 export const cerrar = async (req: Request, res: Response): Promise<void> => {

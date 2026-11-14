@@ -4,6 +4,7 @@ import {
   calcularTamanoBracket,
   expandirIdaYVuelta,
   generarBracket,
+  ordenarSemillasDeGrupos,
   sortearParticipantes,
   type PartidoBracket,
 } from '@services/fixture/bracket.engine';
@@ -50,8 +51,10 @@ describe('generarBracket - tamaño y byes', () => {
 
       expect(bracket.partidos).toHaveLength(bracket.tamano - 1);
       expect(bracket.byes).toBe(bracket.tamano - n);
-      expect(bracket.partidos.filter((p) => p.esBye)).toHaveLength(bracket.byes);
-    },
+      expect(bracket.partidos.filter((p) => p.esBye)).toHaveLength(
+        bracket.byes
+      );
+    }
   );
 
   it('los byes les tocan a las semillas más altas, en partidos distintos', () => {
@@ -116,9 +119,9 @@ describe('generarBracket - rondas encadenadas', () => {
   it('cada ronda tiene la mitad de partidos que la anterior', () => {
     const bracket = generarBracket(16);
 
-    expect([1, 2, 3, 4].map((r) => deRonda(bracket.partidos, r).length)).toEqual([
-      8, 4, 2, 1,
-    ]);
+    expect(
+      [1, 2, 3, 4].map((r) => deRonda(bracket.partidos, r).length)
+    ).toEqual([8, 4, 2, 1]);
   });
 
   it('numera los partidos de cada ronda desde 1 y los ordena por ronda', () => {
@@ -151,7 +154,9 @@ describe('generarBracket - rondas encadenadas', () => {
     const bracket = generarBracket(8);
     const final = bracket.partidos[bracket.partidos.length - 1];
 
-    deRonda(bracket.partidos, 2).forEach((p) => expect(p.siguienteIndice).toBe(6));
+    deRonda(bracket.partidos, 2).forEach((p) =>
+      expect(p.siguienteIndice).toBe(6)
+    );
     expect(final?.siguienteIndice).toBeNull();
     expect(final?.ladoSiguiente).toBeNull();
   });
@@ -174,7 +179,7 @@ describe('generarBracket - rondas encadenadas', () => {
 
       // Cada partido que no es de primera ronda recibe exactamente 2 ganadores
       expect(lados.size).toBe(bracket.partidos.length - 1);
-    },
+    }
   );
 
   it('con 2 participantes hay una sola ronda y es la final', () => {
@@ -188,7 +193,9 @@ describe('generarBracket - rondas encadenadas', () => {
 describe('generarBracket - instancias', () => {
   it('nombra las rondas desde la final hacia atrás', () => {
     const bracket = generarBracket(16);
-    const nombres = [1, 2, 3, 4].map((r) => deRonda(bracket.partidos, r)[0]?.instancia);
+    const nombres = [1, 2, 3, 4].map(
+      (r) => deRonda(bracket.partidos, r)[0]?.instancia
+    );
 
     expect(nombres).toEqual(['octavos', 'cuartos', 'semifinal', 'final']);
   });
@@ -201,7 +208,9 @@ describe('generarBracket - instancias', () => {
     const bracket = generarBracket(256);
 
     expect(deRonda(bracket.partidos, 1)[0]?.instancia).toBe('ronda_1');
-    expect(deRonda(bracket.partidos, 2)[0]?.instancia).toBe('sesentaicuatroavos');
+    expect(deRonda(bracket.partidos, 2)[0]?.instancia).toBe(
+      'sesentaicuatroavos'
+    );
   });
 });
 
@@ -212,7 +221,7 @@ describe('generarBracket - validaciones', () => {
       expect(() => generarBracket(n)).toThrow(
         'Se necesitan al menos 2 participantes'
       );
-    },
+    }
   );
 });
 
@@ -425,5 +434,97 @@ describe('expandirIdaYVuelta', () => {
         }
       });
     });
+  });
+});
+
+describe('ordenarSemillasDeGrupos', () => {
+  // Cruces de la primera ronda: [equipo A, equipo B] de cada partido.
+  const cruces = (porGrupo: number[][]): number[][] => {
+    const semillas = ordenarSemillasDeGrupos(porGrupo);
+    const bracket = generarBracket(semillas.length);
+    // Cada cruce se ordena de menor a mayor id: no importa quién es local.
+    return deRonda(asignarEquipos(bracket, semillas), 1).map((p) =>
+      [p.equipoAId as number, p.equipoBId as number].sort((a, b) => a - b)
+    );
+  };
+
+  // Grupo A = 11, 12; grupo B = 21, 22 (ids por posición).
+  it('con 2 grupos y 2 por grupo: 1.° A contra 2.° B y 1.° B contra 2.° A', () => {
+    expect(
+      cruces([
+        [11, 12],
+        [21, 22],
+      ])
+    ).toEqual([
+      [11, 22],
+      [12, 21],
+    ]);
+  });
+
+  it('con 2 grupos y 1 por grupo: el 1.° de cada grupo', () => {
+    expect(cruces([[11], [21]])).toEqual([[11, 21]]);
+  });
+
+  it('con 2 grupos y 4 por grupo invierte todas las posiciones', () => {
+    const resultado = cruces([
+      [11, 12, 13, 14],
+      [21, 22, 23, 24],
+    ]);
+
+    expect(resultado).toHaveLength(4);
+    expect(resultado).toContainEqual([11, 24]);
+    expect(resultado).toContainEqual([12, 23]);
+    expect(resultado).toContainEqual([13, 22]);
+    expect(resultado).toContainEqual([14, 21]);
+  });
+
+  it('con 4 grupos cruza el grupo i con el i + 2', () => {
+    const resultado = cruces([
+      [11, 12],
+      [21, 22],
+      [31, 32],
+      [41, 42],
+    ]);
+
+    // A con C y B con D, siempre posición contra posición invertida.
+    expect(resultado).toHaveLength(4);
+    expect(resultado).toContainEqual([11, 32]);
+    expect(resultado).toContainEqual([12, 31]);
+    expect(resultado).toContainEqual([21, 42]);
+    expect(resultado).toContainEqual([22, 41]);
+  });
+
+  it('separa en mitades distintas a los dos clasificados de un mismo grupo', () => {
+    const bracket = generarBracket(8);
+    const asignados = asignarEquipos(
+      bracket,
+      ordenarSemillasDeGrupos([
+        [11, 12],
+        [21, 22],
+        [31, 32],
+        [41, 42],
+      ])
+    );
+    const mitadDe = (id: number): number =>
+      deRonda(asignados, 1).findIndex(
+        (p) => p.equipoAId === id || p.equipoBId === id
+      ) < 2
+        ? 1
+        : 2;
+
+    [
+      [11, 12],
+      [21, 22],
+      [31, 32],
+      [41, 42],
+    ].forEach(([a, b]) => {
+      expect(mitadDe(a as number)).not.toBe(mitadDe(b as number));
+    });
+  });
+
+  it('rechaza una cantidad impar de grupos o grupos desparejos', () => {
+    expect(() => ordenarSemillasDeGrupos([[1], [2], [3]])).toThrow();
+    expect(() => ordenarSemillasDeGrupos([[1]])).toThrow();
+    expect(() => ordenarSemillasDeGrupos([[1, 2], [3]])).toThrow();
   });
 });

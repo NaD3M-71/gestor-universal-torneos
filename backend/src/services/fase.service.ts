@@ -12,6 +12,7 @@ import {
   asignarEquipos,
   expandirIdaYVuelta,
   generarBracket,
+  ordenarSemillasDeGrupos,
 } from '@services/fixture/bracket.engine';
 import type { FasePublica } from '../types/fase';
 import type { Empate, FilaPosicion } from '../types/posicion';
@@ -20,6 +21,7 @@ const ESTADO_FASE_ACTIVA = 'activa';
 const ESTADO_FASE_PENDIENTE = 'pendiente';
 const TIPO_FASE_ELIMINACION = 'eliminacion';
 const TIPO_FASE_LIGA = 'liga';
+const TIPO_FASE_GRUPOS = 'grupos';
 
 /** Mensaje de partidos pendientes, con singular y plural. */
 const mensajePendientes = (cantidad: number): string =>
@@ -51,35 +53,78 @@ export interface FaseCerrada {
   faseSiguiente: FasePublica | null;
 }
 
+const esPotenciaDeDos = (n: number): boolean => n > 0 && (n & (n - 1)) === 0;
+
 /**
- * Arma el cuadro de la eliminatoria que sigue a una liga (liguilla): clasifican
- * los primeros `lineaDeCorte` de la tabla y se siembran por posición, sin
- * sorteo. El 1.° se cruza con el último clasificado, el 2.° con el anteúltimo,
- * y así hacia el medio. Si los clasificados no son potencia de 2, los byes
- * son para los mejor ubicados. Con ida y vuelta cada cruce da dos filas.
+ * Los clasificados de una fase de grupos, ya en el orden de semillas del cuadro
+ * (ver ordenarSemillasDeGrupos). Clasifican los primeros `corte` de cada grupo.
+ * La cantidad de grupos tiene que ser potencia de 2 y cada grupo tiene que
+ * tener al menos `corte` equipos; si no, no se puede armar (409).
  */
-const armarCuadroDeLiguilla = async (
+const clasificadosDeGrupos = (
+  filas: FilaPosicion[],
+  corte: number
+): number[] => {
+  const grupos = [...new Set(filas.map((fila) => fila.grupo))].sort(
+    (a, b) => (a ?? 0) - (b ?? 0)
+  );
+  const porGrupo = grupos.map((grupo) =>
+    filas
+      .filter((fila) => fila.grupo === grupo && fila.posicion <= corte)
+      .map((fila) => fila.equipoId)
+  );
+
+  if (grupos.length < 2 || !esPotenciaDeDos(grupos.length)) {
+    throw new AppError(
+      'La cantidad de grupos tiene que ser potencia de 2 (2 o más) para armar las eliminatorias.',
+      409
+    );
+  }
+  if (porGrupo.some((ids) => ids.length < corte)) {
+    throw new AppError(
+      `Cada grupo necesita al menos ${corte} equipos para clasificar ${corte} por grupo.`,
+      409
+    );
+  }
+
+  return ordenarSemillasDeGrupos(porGrupo);
+};
+
+/**
+ * Arma el cuadro de la eliminatoria que sigue a una fase de liga o de grupos.
+ * Clasifican los primeros `lineaDeCorte` de la tabla (en grupos, de cada grupo)
+ * y se siembran por posición, sin sorteo:
+ * - Liga (liguilla, 6.4): el 1.° se cruza con el último clasificado, el 2.° con
+ *   el anteúltimo, y así hacia el medio. Si los clasificados no son potencia de
+ *   2, los byes son para los mejor ubicados.
+ * - Grupos (6.5): el grupo i se cruza con el grupo i + G/2, con posiciones
+ *   invertidas (1.° del grupo A contra 2.° del B). No hay byes.
+ * Con ida y vuelta cada cruce da dos filas.
+ */
+const armarCuadroDeSiguienteFase = async (
   torneoId: number,
   fase: FasePublica,
   siguiente: FasePublica,
   sistemaPuntuacion: SistemaPuntuacion
 ) => {
-  if (fase.lineaDeCorte === null) {
+  const corte = fase.lineaDeCorte;
+  if (corte === null) {
     throw new AppError(
       'La fase no tiene línea de corte: no se puede armar la fase siguiente.',
       409
     );
   }
 
+  // La tabla ya viene ordenada: la posición 1 es la semilla 1.
   const { filas } = await calcularTablaDeFase(
     torneoId,
     fase,
     sistemaPuntuacion
   );
-  // La tabla ya viene ordenada: la posición 1 es la semilla 1.
-  const clasificados = filas
-    .filter((fila) => fila.posicion <= (fase.lineaDeCorte as number))
-    .map((fila) => fila.equipoId);
+  const clasificados =
+    fase.tipo === TIPO_FASE_GRUPOS
+      ? clasificadosDeGrupos(filas, corte)
+      : filas.filter((fila) => fila.posicion <= corte).map((f) => f.equipoId);
 
   const partidos = asignarEquipos(
     generarBracket(clasificados.length),
@@ -96,10 +141,10 @@ const armarCuadroDeLiguilla = async (
  * cerrar (409), ni con un empate en puntos relevante sin resolver (409): lo
  * resuelve el organizador con la ventaja de desempate (6.3).
  *
- * Si la fase es una liga y el formato sigue con una eliminatoria (liguilla,
- * 6.4), al cerrarla se arma el cuadro con los clasificados y se activa la fase
- * siguiente, todo en la misma transacción. Las otras tarjetas se enganchan
- * acá: la de grupos (6.5) y el cierre del torneo (6.6).
+ * Si la fase es una liga o de grupos y el formato sigue con una eliminatoria
+ * (liguilla, 6.4; grupos, 6.5), al cerrarla se arma el cuadro con los
+ * clasificados y se activa la fase siguiente, todo en la misma transacción. El
+ * cierre del torneo (6.6) se engancha acá.
  */
 export const cerrarFase = async (
   torneoId: number,
@@ -142,7 +187,7 @@ export const cerrarFase = async (
   }
 
   const siguiente =
-    fase.tipo === TIPO_FASE_LIGA
+    fase.tipo === TIPO_FASE_LIGA || fase.tipo === TIPO_FASE_GRUPOS
       ? await faseRepository.buscarFasePorOrden(torneoId, fase.orden + 1)
       : null;
 
@@ -163,7 +208,7 @@ export const cerrarFase = async (
     );
   }
 
-  const partidos = await armarCuadroDeLiguilla(
+  const partidos = await armarCuadroDeSiguienteFase(
     torneoId,
     fase,
     siguiente,
