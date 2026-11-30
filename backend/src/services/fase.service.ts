@@ -16,6 +16,7 @@ import {
 } from '@services/fixture/bracket.engine';
 import type { FasePublica } from '../types/fase';
 import type { Empate, FilaPosicion } from '../types/posicion';
+import type { TorneoPublico } from '../types/torneo';
 
 const ESTADO_FASE_ACTIVA = 'activa';
 const ESTADO_FASE_PENDIENTE = 'pendiente';
@@ -51,6 +52,8 @@ export interface FaseCerrada {
   fase: FasePublica;
   /** La fase siguiente, ya activa y con su cuadro; null si no hay o todavía no se arma. */
   faseSiguiente: FasePublica | null;
+  /** El torneo ya finalizado y con su campeón; null si todavía quedan fases. */
+  torneo: TorneoPublico | null;
 }
 
 const esPotenciaDeDos = (n: number): boolean => n > 0 && (n & (n - 1)) === 0;
@@ -134,6 +137,36 @@ const armarCuadroDeSiguienteFase = async (
 };
 
 /**
+ * El campeón del torneo, al cerrar su última fase. En eliminación es el ganador
+ * de la final (en ida y vuelta, el que marcó el organizador en la vuelta); en
+ * liga, el 1.° de la tabla (un empate en el 1.° ya bloqueó el cierre). Si no se
+ * puede saber, 409.
+ */
+const determinarCampeon = async (
+  torneoId: number,
+  fase: FasePublica,
+  sistemaPuntuacion: SistemaPuntuacion
+): Promise<number> => {
+  let campeonId: number | null = null;
+
+  if (fase.tipo === TIPO_FASE_ELIMINACION) {
+    campeonId = await faseRepository.buscarGanadorDeLaFinal(fase.id);
+  } else if (fase.tipo === TIPO_FASE_LIGA) {
+    const { filas } = await calcularTablaDeFase(
+      torneoId,
+      fase,
+      sistemaPuntuacion
+    );
+    campeonId = filas[0]?.equipoId ?? null;
+  }
+
+  if (campeonId === null) {
+    throw new AppError('No se pudo determinar el campeón del torneo.', 409);
+  }
+  return campeonId;
+};
+
+/**
  * Cierra una fase: la pasa a cerrada y, con eso, sus resultados quedan
  * bloqueados (cargarResultado solo acepta fases activas). El torneo tiene que
  * ser del organizador (404 si no) y estar en curso, y la fase tiene que ser de
@@ -143,8 +176,9 @@ const armarCuadroDeSiguienteFase = async (
  *
  * Si la fase es una liga o de grupos y el formato sigue con una eliminatoria
  * (liguilla, 6.4; grupos, 6.5), al cerrarla se arma el cuadro con los
- * clasificados y se activa la fase siguiente, todo en la misma transacción. El
- * cierre del torneo (6.6) se engancha acá.
+ * clasificados y se activa la fase siguiente, todo en la misma transacción.
+ * Si era la última fase (6.6), el torneo pasa a finalizado con su campeón, en la
+ * misma transacción.
  */
 export const cerrarFase = async (
   torneoId: number,
@@ -192,10 +226,17 @@ export const cerrarFase = async (
       : null;
 
   if (siguiente === null) {
-    return {
-      fase: await faseRepository.cerrarFase(faseId),
-      faseSiguiente: null,
-    };
+    const campeonId = await determinarCampeon(
+      torneoId,
+      fase,
+      torneo.sistemaPuntuacion
+    );
+    const cerrada = await faseRepository.cerrarFaseYFinalizarTorneo(
+      faseId,
+      torneoId,
+      campeonId
+    );
+    return { ...cerrada, faseSiguiente: null };
   }
 
   if (
@@ -214,11 +255,12 @@ export const cerrarFase = async (
     siguiente,
     torneo.sistemaPuntuacion
   );
-  return faseRepository.cerrarFaseYActivarSiguiente(
+  const cerrada = await faseRepository.cerrarFaseYActivarSiguiente(
     faseId,
     siguiente.id,
     partidos
   );
+  return { ...cerrada, torneo: null };
 };
 
 /**

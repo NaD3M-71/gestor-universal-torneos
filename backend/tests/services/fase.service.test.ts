@@ -21,7 +21,8 @@ vi.mock('@repositories/fase.repository', () => ({
   buscarFasePorId: vi.fn(),
   contarPendientesDeLiga: vi.fn(),
   contarPendientesDeEliminacion: vi.fn(),
-  cerrarFase: vi.fn(),
+  buscarGanadorDeLaFinal: vi.fn(),
+  cerrarFaseYFinalizarTorneo: vi.fn(),
   guardarDesempate: vi.fn(),
   buscarFasePorOrden: vi.fn(),
   cerrarFaseYActivarSiguiente: vi.fn(),
@@ -42,7 +43,8 @@ const pendientesLigaMock = vi.mocked(faseRepository.contarPendientesDeLiga);
 const pendientesEliminacionMock = vi.mocked(
   faseRepository.contarPendientesDeEliminacion
 );
-const cerrarFaseMock = vi.mocked(faseRepository.cerrarFase);
+const finalizarMock = vi.mocked(faseRepository.cerrarFaseYFinalizarTorneo);
+const ganadorFinalMock = vi.mocked(faseRepository.buscarGanadorDeLaFinal);
 const tablaMock = vi.mocked(calcularTablaDeFase);
 const guardarMock = vi.mocked(faseRepository.guardarDesempate);
 const porOrdenMock = vi.mocked(faseRepository.buscarFasePorOrden);
@@ -53,6 +55,7 @@ const cerrarYActivarMock = vi.mocked(
 const USUARIO_ID = 7;
 const TORNEO_ID = 1;
 const FASE_ID = 10;
+const CAMPEON_ID = 101;
 
 const torneo = (extra: Partial<TorneoPublico> = {}): TorneoPublico => ({
   id: TORNEO_ID,
@@ -90,6 +93,27 @@ const empate = (): Empate => ({
   directos: [],
 });
 
+const fila = (
+  equipoId: number,
+  posicion: number,
+  puntos: number,
+  ventajaDesempate = 0
+): FilaPosicion => ({
+  posicion,
+  equipoId,
+  nombre: `Equipo ${equipoId}`,
+  grupo: null,
+  pj: 3,
+  pg: 0,
+  pe: 0,
+  pp: 0,
+  puntos,
+  aFavor: 0,
+  enContra: 0,
+  diferencia: 0,
+  ventajaDesempate,
+});
+
 /** Ejecuta cerrarFase y devuelve el error que lanza (falla si no lanza). */
 const errorAlCerrar = async (): Promise<AppError> => {
   try {
@@ -100,6 +124,22 @@ const errorAlCerrar = async (): Promise<AppError> => {
   throw new Error('Se esperaba que cerrarFase lanzara un error.');
 };
 
+/**
+ * Deja listo lo que usa el cierre de la última fase: la tabla (el 101 es el
+ * 1.°), el ganador de la final y el torneo ya finalizado que devuelve el repo.
+ */
+const prepararCierreDelTorneo = (): void => {
+  tablaMock.mockResolvedValue({
+    filas: [fila(CAMPEON_ID, 1, 9), fila(102, 2, 6)],
+    jugados: [],
+  });
+  ganadorFinalMock.mockResolvedValue(CAMPEON_ID);
+  finalizarMock.mockResolvedValue({
+    fase: fase({ estado: 'cerrada' }),
+    torneo: torneo({ estado: 'finalizado', campeonId: CAMPEON_ID }),
+  });
+};
+
 describe('cerrarFase', () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -107,7 +147,7 @@ describe('cerrarFase', () => {
     buscarFaseMock.mockResolvedValue(fase());
     pendientesLigaMock.mockResolvedValue(0);
     pendientesEliminacionMock.mockResolvedValue(0);
-    cerrarFaseMock.mockResolvedValue(fase({ estado: 'cerrada' }));
+    prepararCierreDelTorneo();
     porOrdenMock.mockResolvedValue(null);
     empatesMock.mockResolvedValue({
       faseId: FASE_ID,
@@ -124,13 +164,15 @@ describe('cerrarFase', () => {
     expect(obtenerTorneoMock).toHaveBeenCalledWith(TORNEO_ID, USUARIO_ID);
     expect(pendientesLigaMock).toHaveBeenCalledWith(FASE_ID);
     expect(pendientesEliminacionMock).not.toHaveBeenCalled();
-    expect(cerrarFaseMock).toHaveBeenCalledWith(FASE_ID);
+    expect(finalizarMock).toHaveBeenCalledWith(FASE_ID, TORNEO_ID, CAMPEON_ID);
   });
 
   it('cuenta los pendientes de grupos igual que los de liga', async () => {
     buscarFaseMock.mockResolvedValue(fase({ tipo: 'grupos' }));
 
-    await cerrarFase(TORNEO_ID, FASE_ID, USUARIO_ID);
+    // Sin fase siguiente no se puede saber el campeón (409): acá solo importa
+    // cómo se cuentan los pendientes.
+    await cerrarFase(TORNEO_ID, FASE_ID, USUARIO_ID).catch(() => undefined);
 
     expect(pendientesLigaMock).toHaveBeenCalledWith(FASE_ID);
     expect(pendientesEliminacionMock).not.toHaveBeenCalled();
@@ -155,7 +197,7 @@ describe('cerrarFase', () => {
     const error = await errorAlCerrar();
 
     expect(error.statusCode).toBe(404);
-    expect(cerrarFaseMock).not.toHaveBeenCalled();
+    expect(finalizarMock).not.toHaveBeenCalled();
   });
 
   it('responde 404 si la fase no existe', async () => {
@@ -164,7 +206,7 @@ describe('cerrarFase', () => {
     const error = await errorAlCerrar();
 
     expect(error.statusCode).toBe(404);
-    expect(cerrarFaseMock).not.toHaveBeenCalled();
+    expect(finalizarMock).not.toHaveBeenCalled();
   });
 
   it('responde 404 si la fase es de otro torneo', async () => {
@@ -173,7 +215,7 @@ describe('cerrarFase', () => {
     const error = await errorAlCerrar();
 
     expect(error.statusCode).toBe(404);
-    expect(cerrarFaseMock).not.toHaveBeenCalled();
+    expect(finalizarMock).not.toHaveBeenCalled();
   });
 
   it('responde 409 si el torneo no está en curso', async () => {
@@ -182,7 +224,7 @@ describe('cerrarFase', () => {
     const error = await errorAlCerrar();
 
     expect(error.statusCode).toBe(409);
-    expect(cerrarFaseMock).not.toHaveBeenCalled();
+    expect(finalizarMock).not.toHaveBeenCalled();
   });
 
   it('responde 409 si la fase ya está cerrada', async () => {
@@ -192,7 +234,7 @@ describe('cerrarFase', () => {
 
     expect(error.statusCode).toBe(409);
     expect(error.message).toBe('La fase ya está cerrada.');
-    expect(cerrarFaseMock).not.toHaveBeenCalled();
+    expect(finalizarMock).not.toHaveBeenCalled();
   });
 
   it('responde 409 con la cantidad de partidos que faltan', async () => {
@@ -202,7 +244,7 @@ describe('cerrarFase', () => {
 
     expect(error.statusCode).toBe(409);
     expect(error.message).toContain('Faltan 3 partidos');
-    expect(cerrarFaseMock).not.toHaveBeenCalled();
+    expect(finalizarMock).not.toHaveBeenCalled();
   });
 
   it('usa el singular cuando falta un solo partido', async () => {
@@ -221,7 +263,7 @@ describe('cerrarFase', () => {
 
     expect(error.statusCode).toBe(409);
     expect(error.message).toContain('Faltan 2 partidos');
-    expect(cerrarFaseMock).not.toHaveBeenCalled();
+    expect(finalizarMock).not.toHaveBeenCalled();
   });
 });
 
@@ -232,7 +274,7 @@ describe('cerrarFase con empates en puntos', () => {
     buscarFaseMock.mockResolvedValue(fase());
     pendientesLigaMock.mockResolvedValue(0);
     pendientesEliminacionMock.mockResolvedValue(0);
-    cerrarFaseMock.mockResolvedValue(fase({ estado: 'cerrada' }));
+    prepararCierreDelTorneo();
     porOrdenMock.mockResolvedValue(null);
     empatesMock.mockResolvedValue({
       faseId: FASE_ID,
@@ -262,7 +304,7 @@ describe('cerrarFase con empates en puntos', () => {
 
     expect(error.statusCode).toBe(409);
     expect(error.message).toContain('Hay 1 empate');
-    expect(cerrarFaseMock).not.toHaveBeenCalled();
+    expect(finalizarMock).not.toHaveBeenCalled();
   });
 
   it('usa el plural cuando hay más de un empate', async () => {
@@ -288,7 +330,7 @@ describe('cerrarFase con empates en puntos', () => {
     const error = await errorAlCerrar();
 
     expect(error.statusCode).toBe(409);
-    expect(cerrarFaseMock).not.toHaveBeenCalled();
+    expect(finalizarMock).not.toHaveBeenCalled();
   });
 
   it('no mira los empates si todavía faltan partidos (avisa de los partidos)', async () => {
@@ -309,27 +351,6 @@ describe('cerrarFase con empates en puntos', () => {
     expect(resultado.faseSiguiente).toBeNull();
     expect(empatesMock).not.toHaveBeenCalled();
   });
-});
-
-const fila = (
-  equipoId: number,
-  posicion: number,
-  puntos: number,
-  ventajaDesempate = 0
-): FilaPosicion => ({
-  posicion,
-  equipoId,
-  nombre: `Equipo ${equipoId}`,
-  grupo: null,
-  pj: 3,
-  pg: 0,
-  pe: 0,
-  pp: 0,
-  puntos,
-  aFavor: 0,
-  enContra: 0,
-  diferencia: 0,
-  ventajaDesempate,
 });
 
 describe('cerrarFase de una liguilla (liga + eliminatoria)', () => {
@@ -376,9 +397,10 @@ describe('cerrarFase de una liguilla (liga + eliminatoria)', () => {
       ELIMINATORIA.id,
       expect.any(Array)
     );
-    expect(cerrarFaseMock).not.toHaveBeenCalled();
+    expect(finalizarMock).not.toHaveBeenCalled();
     expect(resultado.fase.estado).toBe('cerrada');
     expect(resultado.faseSiguiente?.estado).toBe('activa');
+    expect(resultado.torneo).toBeNull();
   });
 
   it('siembra por posición: 1.° contra el 4.° y 2.° contra el 3.°', async () => {
@@ -428,7 +450,7 @@ describe('cerrarFase de una liguilla (liga + eliminatoria)', () => {
 
     expect(error.statusCode).toBe(409);
     expect(cerrarYActivarMock).not.toHaveBeenCalled();
-    expect(cerrarFaseMock).not.toHaveBeenCalled();
+    expect(finalizarMock).not.toHaveBeenCalled();
   });
 
   it('responde 409 si la fase siguiente no está pendiente', async () => {
@@ -505,8 +527,9 @@ describe('cerrarFase de grupos + eliminatorias', () => {
       ELIMINATORIA.id,
       expect.any(Array)
     );
-    expect(cerrarFaseMock).not.toHaveBeenCalled();
+    expect(finalizarMock).not.toHaveBeenCalled();
     expect(resultado.faseSiguiente?.estado).toBe('activa');
+    expect(resultado.torneo).toBeNull();
   });
 
   it('cruza 1.° del grupo 1 contra 2.° del grupo 2 y viceversa', async () => {
@@ -708,5 +731,91 @@ describe('resolverDesempate', () => {
     buscarFaseMock.mockResolvedValue(fase({ torneoId: 99 }));
 
     expect((await errorAlResolver([1, 2])).statusCode).toBe(404);
+  });
+});
+
+describe('cerrarFase de la última fase (cierre del torneo)', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    obtenerTorneoMock.mockResolvedValue(torneo());
+    buscarFaseMock.mockResolvedValue(fase());
+    pendientesLigaMock.mockResolvedValue(0);
+    pendientesEliminacionMock.mockResolvedValue(0);
+    porOrdenMock.mockResolvedValue(null);
+    empatesMock.mockResolvedValue({
+      faseId: FASE_ID,
+      lineaDeCorte: 1,
+      empates: [],
+    });
+    prepararCierreDelTorneo();
+  });
+
+  it('una liga finaliza el torneo con el 1.° de la tabla como campeón', async () => {
+    const resultado = await cerrarFase(TORNEO_ID, FASE_ID, USUARIO_ID);
+
+    expect(tablaMock).toHaveBeenCalledWith(
+      TORNEO_ID,
+      expect.objectContaining({ id: FASE_ID }),
+      'futbol_clasico'
+    );
+    expect(finalizarMock).toHaveBeenCalledWith(FASE_ID, TORNEO_ID, CAMPEON_ID);
+    expect(resultado.fase.estado).toBe('cerrada');
+    expect(resultado.torneo?.estado).toBe('finalizado');
+    expect(resultado.torneo?.campeonId).toBe(CAMPEON_ID);
+    expect(resultado.faseSiguiente).toBeNull();
+  });
+
+  it('una eliminación finaliza el torneo con el ganador de la final', async () => {
+    buscarFaseMock.mockResolvedValue(fase({ tipo: 'eliminacion' }));
+    ganadorFinalMock.mockResolvedValue(105);
+
+    await cerrarFase(TORNEO_ID, FASE_ID, USUARIO_ID);
+
+    expect(ganadorFinalMock).toHaveBeenCalledWith(FASE_ID);
+    expect(tablaMock).not.toHaveBeenCalled();
+    expect(finalizarMock).toHaveBeenCalledWith(FASE_ID, TORNEO_ID, 105);
+  });
+
+  it('responde 409 y no cierra nada si la final no tiene ganador', async () => {
+    buscarFaseMock.mockResolvedValue(fase({ tipo: 'eliminacion' }));
+    ganadorFinalMock.mockResolvedValue(null);
+
+    const error = await errorAlCerrar();
+
+    expect(error.statusCode).toBe(409);
+    expect(error.message).toContain('campeón');
+    expect(finalizarMock).not.toHaveBeenCalled();
+  });
+
+  it('responde 409 si la liga no tiene equipos en la tabla', async () => {
+    tablaMock.mockResolvedValue({ filas: [], jugados: [] });
+
+    const error = await errorAlCerrar();
+
+    expect(error.statusCode).toBe(409);
+    expect(finalizarMock).not.toHaveBeenCalled();
+  });
+
+  it('con un empate relevante sin resolver no finaliza el torneo', async () => {
+    empatesMock.mockResolvedValue({
+      faseId: FASE_ID,
+      lineaDeCorte: 1,
+      empates: [empate()],
+    });
+
+    const error = await errorAlCerrar();
+
+    expect(error.statusCode).toBe(409);
+    expect(finalizarMock).not.toHaveBeenCalled();
+  });
+
+  it('con partidos sin jugar no calcula el campeón', async () => {
+    pendientesLigaMock.mockResolvedValue(1);
+
+    const error = await errorAlCerrar();
+
+    expect(error.statusCode).toBe(409);
+    expect(tablaMock).not.toHaveBeenCalled();
+    expect(finalizarMock).not.toHaveBeenCalled();
   });
 });
