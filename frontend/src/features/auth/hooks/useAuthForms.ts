@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { useForm } from "@tanstack/react-form";
-import { mapBackendFieldErrors } from "@utils/mapBackendFieldErrors.ts";
+import {
+  mapBackendFieldErrors,
+  clearFormServerErrors,
+} from "@utils/mapBackendFieldErrors.ts";
 import type { CredencialesLogin, DatosRegistro } from "../types/auth.types";
 import { useLoginMutation, useRegisterMutation } from "./useAuthQueries";
 
@@ -42,6 +45,7 @@ export function useLoginForm(options?: UseLoginFormOptions) {
     onSubmit: async ({ value }) => {
       // Limpiamos cualquier error previo antes de intentar de nuevo
       setFormError(null);
+      clearFormServerErrors<CredencialesLogin>(form, ["email", "contrasenia"]);
 
       try {
         // Ejecutamos la mutación y esperamos el resultado (`mutateAsync`)
@@ -71,6 +75,7 @@ export function useLoginForm(options?: UseLoginFormOptions) {
     isSubmitting: loginMutation.isPending,
     resetErrors: () => {
       setFormError(null);
+      clearFormServerErrors<CredencialesLogin>(form, ["email", "contrasenia"]);
       loginMutation.reset();
     },
   };
@@ -107,6 +112,13 @@ export function useRegisterForm(options?: UseRegisterFormOptions) {
     onSubmit: async ({ value }) => {
       // Limpiamos errores anteriores
       setFormError(null);
+      clearFormServerErrors<RegisterFormValues>(form, [
+        "nombre",
+        "apellido",
+        "email",
+        "contrasenia",
+        "confirmarContrasenia",
+      ]);
 
       // Validación previa en cliente: no llamamos al backend si no coinciden
       if (value.contrasenia !== value.confirmarContrasenia) {
@@ -145,6 +157,13 @@ export function useRegisterForm(options?: UseRegisterFormOptions) {
     isSubmitting: registerMutation.isPending,
     resetErrors: () => {
       setFormError(null);
+      clearFormServerErrors<RegisterFormValues>(form, [
+        "nombre",
+        "apellido",
+        "email",
+        "contrasenia",
+        "confirmarContrasenia",
+      ]);
       registerMutation.reset();
     },
   };

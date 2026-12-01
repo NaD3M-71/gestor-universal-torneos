@@ -42,3 +42,18 @@ export function mapBackendFieldErrors<TFields extends object>(
 
   return err instanceof Error ? err.message : "Ocurrió un error inesperado.";
 }
+
+export function clearFormServerErrors<TValues extends object>(
+  form: FormWithSetFieldMeta<TValues>,
+  fields: Array<keyof TValues & string>,
+) {
+  for (const field of fields) {
+    form.setFieldMeta(field, (prev) => ({
+      ...prev,
+      errorMap: {
+        ...prev.errorMap,
+        onServer: undefined,
+      },
+    }));
+  }
+}

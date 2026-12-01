@@ -1,3 +1,4 @@
+import { clearFormServerErrors } from "@utils/mapBackendFieldErrors";
 import { useRegisterForm } from "../hooks/useAuthForms";
 
 interface RegisterFormProps {
@@ -57,7 +58,10 @@ export function RegisterForm({
                     autoComplete="given-name"
                     value={field.state.value}
                     onBlur={field.handleBlur}
-                    onChange={(e) => field.handleChange(e.target.value)}
+                    onChange={(e) => {
+                      field.handleChange(e.target.value);
+                      clearFormServerErrors(form, [field.name]);
+                    }}
                     className={`mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm text-grafito outline-none transition ${
                       serverError
                         ? "border-peligro focus:border-peligro"
@@ -95,7 +99,10 @@ export function RegisterForm({
                     autoComplete="family-name"
                     value={field.state.value}
                     onBlur={field.handleBlur}
-                    onChange={(e) => field.handleChange(e.target.value)}
+                    onChange={(e) => {
+                      field.handleChange(e.target.value);
+                      clearFormServerErrors(form, [field.name]);
+                    }}
                     className={`mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm text-grafito outline-none transition ${
                       serverError
                         ? "border-peligro focus:border-peligro"
@@ -134,7 +141,10 @@ export function RegisterForm({
                   autoComplete="email"
                   value={field.state.value}
                   onBlur={field.handleBlur}
-                  onChange={(e) => field.handleChange(e.target.value)}
+                  onChange={(e) => {
+                    field.handleChange(e.target.value);
+                    clearFormServerErrors(form, [field.name]);
+                  }}
                   className={`mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm text-grafito outline-none transition ${
                     serverError
                       ? "border-peligro focus:border-peligro"
@@ -172,7 +182,10 @@ export function RegisterForm({
                   autoComplete="new-password"
                   value={field.state.value}
                   onBlur={field.handleBlur}
-                  onChange={(e) => field.handleChange(e.target.value)}
+                  onChange={(e) => {
+                    field.handleChange(e.target.value);
+                    clearFormServerErrors(form, [field.name]);
+                  }}
                   className={`mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm text-grafito outline-none transition ${
                     serverError
                       ? "border-peligro focus:border-peligro"
@@ -206,7 +219,10 @@ export function RegisterForm({
                 autoComplete="new-password"
                 value={field.state.value}
                 onBlur={field.handleBlur}
-                onChange={(e) => field.handleChange(e.target.value)}
+                onChange={(e) => {
+                  field.handleChange(e.target.value);
+                  clearFormServerErrors(form, [field.name]);
+                }}
                 className="mt-1 w-full rounded-lg border border-grafito/25 bg-white px-3 py-2 text-sm text-grafito outline-none transition focus:border-azulAcero"
                 placeholder="Repetí la contraseña"
               />

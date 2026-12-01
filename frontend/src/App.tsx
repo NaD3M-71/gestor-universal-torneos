@@ -1,3 +1,5 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { queryClient } from "@api/queryClient";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { useCurrentUserQuery, LoginView, RegisterView } from "@features/auth";
 import { HomeView } from "@features/home";
@@ -16,22 +18,27 @@ function SessionInitializer() {
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <SessionInitializer />
-      <Routes>
-        <Route element={<MainLayout />}>
-          <Route path="/" element={<HomeView />} />
-          <Route path="/login" element={<LoginView />} />
-          <Route path="/registro" element={<RegisterView />} />
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter>
+        <SessionInitializer />
+        <Routes>
+          <Route element={<MainLayout />}>
+            <Route path="/" element={<HomeView />} />
+            <Route path="/login" element={<LoginView />} />
+            <Route path="/registro" element={<RegisterView />} />
 
-          {/* Rutas Protegidas */}
-          <Route element={<ProtectedRoute />}>
-            <Route path="/torneos" element={<MisTorneosView />} />
-            <Route path="/torneos/nuevo" element={<CrearTorneoView />} />
-            <Route path="/torneos/:id/editar" element={<EditarTorneoView />} />
+            {/* Rutas Protegidas */}
+            <Route element={<ProtectedRoute />}>
+              <Route path="/torneos" element={<MisTorneosView />} />
+              <Route path="/torneos/nuevo" element={<CrearTorneoView />} />
+              <Route
+                path="/torneos/:id/editar"
+                element={<EditarTorneoView />}
+              />
+            </Route>
           </Route>
-        </Route>
-      </Routes>
-    </BrowserRouter>
+        </Routes>
+      </BrowserRouter>
+    </QueryClientProvider>
   );
 }

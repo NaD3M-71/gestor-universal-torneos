@@ -1,3 +1,4 @@
+import { clearFormServerErrors } from "@utils/mapBackendFieldErrors";
 import { useLoginForm } from "../hooks/useAuthForms";
 
 interface LoginFormProps {
@@ -53,7 +54,10 @@ export function LoginForm({ onSuccess, onSwitchToRegister }: LoginFormProps) {
                   autoComplete="email"
                   value={field.state.value}
                   onBlur={field.handleBlur}
-                  onChange={(e) => field.handleChange(e.target.value)}
+                  onChange={(e) => {
+                    field.handleChange(e.target.value);
+                    clearFormServerErrors(form, [field.name]);
+                  }}
                   className={`mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm text-grafito outline-none transition ${
                     serverError
                       ? "border-peligro focus:border-peligro"
@@ -91,7 +95,10 @@ export function LoginForm({ onSuccess, onSwitchToRegister }: LoginFormProps) {
                   autoComplete="current-password"
                   value={field.state.value}
                   onBlur={field.handleBlur}
-                  onChange={(e) => field.handleChange(e.target.value)}
+                  onChange={(e) => {
+                    field.handleChange(e.target.value);
+                    clearFormServerErrors(form, [field.name]);
+                  }}
                   className={`mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm text-grafito outline-none transition ${
                     serverError
                       ? "border-peligro focus:border-peligro"
