@@ -8,7 +8,10 @@ export default defineConfig({
     alias: {
       '@features': path.resolve(__dirname, './src/features'),
       '@components': path.resolve(__dirname, './src/shared/components'),
-      '@axios-client': path.resolve(__dirname, './src/shared/api/axiosClient')
+      '@utils': path.resolve(__dirname, './src/shared/utils'),
+      '@stores': path.resolve(__dirname, './src/shared/stores'),
+      '@axios-client': path.resolve(__dirname, './src/shared/api/axiosClient'),
+      '@api': path.resolve(__dirname, './src/shared/api'),
     },
   },
   // Usa el .env de la raíz del repo (el mismo que el backend) en vez de buscar

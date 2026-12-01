@@ -6,8 +6,8 @@ import type {
   UsuarioPublico,
   CredencialesLogin,
   DatosRegistro,
-} from "../types/auth.types";
-import { authService } from "../services/auth.service";
+} from "../../auth/types/auth.types";
+import { authService } from "../../auth/services/auth.service";
 import { AuthContext } from "./AuthContextObject"; // Importamos el contexto desde su archivo dedicado
 
 // EL PROVEEDOR DE CONTEXTO

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { renderHook, act } from "@testing-library/react";
-import { useAuthForm } from "../../../features/auth/hooks/useAuthForm";
-import { AuthProvider } from "../../../features/auth";
+import { useAuthForm } from "../../../features/auth1/hooks/useAuthForm";
+import { AuthProvider } from "../../../features/auth1";
 import { BrowserRouter } from "react-router-dom";
 import { waitFor } from "@testing-library/react";
 

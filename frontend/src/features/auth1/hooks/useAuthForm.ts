@@ -1,8 +1,11 @@
 import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "./useAuth";
-import { extraerErrorDetallado } from "../../../shared/utils/errorHandler";
-import type { DatosRegistro, CredencialesLogin } from "../types/auth.types";
+import { extraerErrorDetallado } from "../../../shared/utils/mapBackendFieldErrors.ts";
+import type {
+  DatosRegistro,
+  CredencialesLogin,
+} from "../../auth/types/auth.types";
 
 // Interfaz que engloba los campos posibles para ambos formularios
 export interface AuthFormData extends Partial<DatosRegistro> {

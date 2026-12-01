@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { extraerErrorDetallado } from "../../../shared/utils/errorHandler";
+import { extraerErrorDetallado } from "../../../shared/utils/mapBackendFieldErrors.ts";
 
 describe("errorHandler utils", () => {
   it("debe extraer correctamente un error de validación con detalles", () => {
