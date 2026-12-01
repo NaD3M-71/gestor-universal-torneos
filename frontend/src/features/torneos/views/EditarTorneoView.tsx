@@ -1,7 +1,11 @@
 import React from "react";
-import { useEditarTorneo } from "../hooks/useEditarTorneo";
-import { Toast } from "@components/ui/Toast";
-import { ConfirmModal } from "@components/ui/ConfirmModal";
+import { useEditarTorneo, type ConfirmVariant } from "../hooks/useEditarTorneo";
+
+const confirmButtonStyles: Record<ConfirmVariant, string> = {
+  primary: "bg-azulAcero hover:opacity-95 text-neutroClaro",
+  warning: "bg-alerta hover:opacity-95 text-grafito",
+  danger: "bg-peligro hover:opacity-95 text-neutroClaro",
+};
 
 export const EditarTorneoView: React.FC = () => {
   const {
@@ -24,8 +28,6 @@ export const EditarTorneoView: React.FC = () => {
     handleEliminarEquipo,
     handleIniciarTorneo,
     handleCancelarTorneo,
-    toastMessage,
-    cerrarToast,
     modalConfig,
     cerrarModal,
     isProcessingModal,
@@ -295,18 +297,42 @@ export const EditarTorneoView: React.FC = () => {
         </div>
       </div>
 
-      <ConfirmModal
-        isOpen={modalConfig.isOpen}
-        title={modalConfig.title}
-        message={modalConfig.message}
-        confirmText={modalConfig.confirmText}
-        variant={modalConfig.variant}
-        isLoading={isProcessingModal}
-        onConfirm={modalConfig.onConfirm}
-        onCancel={cerrarModal}
-      />
-
-      <Toast message={toastMessage} type="success" onClose={cerrarToast} />
+      {modalConfig.isOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-grafito/60 p-4"
+        >
+          <div className="w-full max-w-md rounded-xl border border-grafito/15 bg-neutroClaro p-6 text-grafito shadow-xl">
+            <h2 className="text-lg font-bold text-grafito">
+              {modalConfig.title}
+            </h2>
+            <p className="mt-2 text-sm text-grafito/80">
+              {modalConfig.message}
+            </p>
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={cerrarModal}
+                disabled={isProcessingModal}
+                className="rounded-lg border border-grafito/20 bg-white px-4 py-2 text-sm font-medium text-grafito transition-colors hover:bg-gray-100 disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => void modalConfig.onConfirm()}
+                disabled={isProcessingModal}
+                className={`rounded-lg px-4 py-2 text-sm font-semibold transition-opacity disabled:opacity-50 ${
+                  confirmButtonStyles[modalConfig.variant]
+                }`}
+              >
+                {isProcessingModal ? "Procesando..." : modalConfig.confirmText}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

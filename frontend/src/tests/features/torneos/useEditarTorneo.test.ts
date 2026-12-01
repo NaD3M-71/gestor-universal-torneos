@@ -113,7 +113,6 @@ describe("useEditarTorneo", () => {
     expect(result.current.equipos).toHaveLength(3);
     expect(result.current.asignacionesGrupos[3]).toBeNull();
     expect(result.current.nombreEquipo).toBe("");
-    expect(result.current.toastMessage).toContain("Tiki Tiki");
   });
 
   it("debe abrir modal de confirmación y eliminar el equipo al confirmar", async () => {
@@ -180,7 +179,6 @@ describe("useEditarTorneo", () => {
 
     expect(equipoService.sortearGrupos).toHaveBeenCalledWith(30);
     expect(result.current.asignacionesGrupos).toEqual({ 1: 2, 2: 1 });
-    expect(result.current.toastMessage).toContain("Sorteo de grupos realizado");
   });
 
   it("debe mostrar advertencia en el modal al iniciar con menos participantes que el cupo configurado", async () => {

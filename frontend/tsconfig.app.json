@@ -32,5 +32,5 @@
       "@stores/*": ["./src/shared/stores/*"]
     },
   },
-  "include": ["src", "src/features/auth1/hooks/useAuthForm.ts", "src/tests/features/auth/useAuthForm.test.tsx", "src/shared/utils/mapBackendFieldErrors.ts.ts", "src/tests/features/auth/errorHandler.test.ts"]
+  "include": ["src", "src/features/auth1/hooks/useAuthForm.ts", "src/tests/features/auth/useAuthForm.test.tsx", "src/shared/utils/mapBackendFieldErrors.ts", "src/tests/features/auth/errorHandler.test.ts"]
 }
