@@ -431,6 +431,41 @@ const generarEnfrentamientosDeLiga = (
   );
 
 /**
+ * Arma los enfrentamientos de una fase de grupos: un todos contra todos dentro
+ * de cada grupo, sin cruces entre grupos. La instancia lleva el grupo y la
+ * fecha (grupo_1_fecha_1, grupo_1_fecha_2, ...). Un grupo con menos de 2
+ * equipos no puede jugar (409).
+ */
+const generarEnfrentamientosDeGrupos = (
+  equipos: { id: number; grupo: number | null }[],
+  idaYVuelta: boolean
+): DatosNuevoEnfrentamiento[] => {
+  const numeros = [...new Set(equipos.map((equipo) => equipo.grupo))]
+    .filter((grupo): grupo is number => grupo !== null)
+    .sort((a, b) => a - b);
+
+  return numeros.flatMap((numero) => {
+    const ids = equipos
+      .filter((equipo) => equipo.grupo === numero)
+      .map((equipo) => equipo.id);
+
+    if (ids.length < MINIMO_EQUIPOS_PARA_INICIAR) {
+      throw new AppError(
+        `El grupo ${numero} necesita al menos ${MINIMO_EQUIPOS_PARA_INICIAR} equipos para jugar.`,
+        409
+      );
+    }
+
+    return generarRoundRobin(ids, idaYVuelta).flatMap((fecha) =>
+      fecha.partidos.map((partido) => ({
+        ...partido,
+        instancia: `grupo_${numero}_fecha_${fecha.numero}`,
+      }))
+    );
+  });
+};
+
+/**
  * Arma el cuadro completo de una eliminatoria: todas las rondas, con los
  * equipos ubicados en la primera. Como al iniciar el torneo no hay una fase
  * previa que dé un ranking, el orden de las semillas se sortea (y con él,
@@ -456,7 +491,8 @@ const generarPartidosDeEliminacion = (
  * configuración queda bloqueada) y activa su primera fase, que ya existe desde
  * que se creó el torneo. Hacen falta al menos 2 equipos inscriptos. La cantidad de participantes pasa
  * a ser la de equipos realmente inscriptos. En grupos_eliminatorias, además,
- * todos los equipos tienen que tener grupo. Si la primera fase es una liga, sus
+ * todos los equipos tienen que tener grupo. Si la primera fase es una liga o de
+ * grupos (todos contra todos dentro de cada grupo), sus
  * enfrentamientos se generan acá, en la misma transacción que la activación. Con
  * eliminación se genera el cuadro completo (todas las rondas); en la doble
  * (ida y vuelta) cada cruce tiene dos filas, incluida la final.
@@ -515,13 +551,15 @@ export const iniciarTorneo = async (
     );
   }
 
-  const enfrentamientos =
-    fase.tipo === 'liga'
-      ? generarEnfrentamientosDeLiga(
-          equipos.map((equipo) => equipo.id),
-          fase.idaYVuelta
-        )
-      : [];
+  let enfrentamientos: DatosNuevoEnfrentamiento[] = [];
+  if (fase.tipo === 'liga') {
+    enfrentamientos = generarEnfrentamientosDeLiga(
+      equipos.map((equipo) => equipo.id),
+      fase.idaYVuelta
+    );
+  } else if (fase.tipo === 'grupos') {
+    enfrentamientos = generarEnfrentamientosDeGrupos(equipos, fase.idaYVuelta);
+  }
 
   return torneoRepository.iniciarTorneo(
     id,

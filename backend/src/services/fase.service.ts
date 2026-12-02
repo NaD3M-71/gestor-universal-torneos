@@ -1,4 +1,4 @@
-import { EstadoTorneo } from '@prisma/enums';
+import { EstadoTorneo, type SistemaPuntuacion } from '@prisma/enums';
 import * as faseRepository from '@repositories/fase.repository';
 import {
   LINEA_DE_CORTE_POR_DEFECTO,
@@ -8,11 +8,21 @@ import {
 } from '@services/posicion.service';
 import { obtenerTorneo } from '@services/torneo.service';
 import { AppError } from '../middlewares/errors/AppError';
+import {
+  asignarEquipos,
+  expandirIdaYVuelta,
+  generarBracket,
+  ordenarSemillasDeGrupos,
+} from '@services/fixture/bracket.engine';
 import type { FasePublica } from '../types/fase';
 import type { Empate, FilaPosicion } from '../types/posicion';
+import type { TorneoPublico } from '../types/torneo';
 
 const ESTADO_FASE_ACTIVA = 'activa';
+const ESTADO_FASE_PENDIENTE = 'pendiente';
 const TIPO_FASE_ELIMINACION = 'eliminacion';
+const TIPO_FASE_LIGA = 'liga';
+const TIPO_FASE_GRUPOS = 'grupos';
 
 /** Mensaje de partidos pendientes, con singular y plural. */
 const mensajePendientes = (cantidad: number): string =>
@@ -37,6 +47,125 @@ const contarPendientes = (fase: FasePublica): Promise<number> =>
     ? faseRepository.contarPendientesDeEliminacion(fase.id)
     : faseRepository.contarPendientesDeLiga(fase.id);
 
+/** Lo que devuelve cerrar una fase: ella ya cerrada y la que se armó a partir de ella. */
+export interface FaseCerrada {
+  fase: FasePublica;
+  /** La fase siguiente, ya activa y con su cuadro; null si no hay o todavía no se arma. */
+  faseSiguiente: FasePublica | null;
+  /** El torneo ya finalizado y con su campeón; null si todavía quedan fases. */
+  torneo: TorneoPublico | null;
+}
+
+const esPotenciaDeDos = (n: number): boolean => n > 0 && (n & (n - 1)) === 0;
+
+/**
+ * Los clasificados de una fase de grupos, ya en el orden de semillas del cuadro
+ * (ver ordenarSemillasDeGrupos). Clasifican los primeros `corte` de cada grupo.
+ * La cantidad de grupos tiene que ser potencia de 2 y cada grupo tiene que
+ * tener al menos `corte` equipos; si no, no se puede armar (409).
+ */
+const clasificadosDeGrupos = (
+  filas: FilaPosicion[],
+  corte: number
+): number[] => {
+  const grupos = [...new Set(filas.map((fila) => fila.grupo))].sort(
+    (a, b) => (a ?? 0) - (b ?? 0)
+  );
+  const porGrupo = grupos.map((grupo) =>
+    filas
+      .filter((fila) => fila.grupo === grupo && fila.posicion <= corte)
+      .map((fila) => fila.equipoId)
+  );
+
+  if (grupos.length < 2 || !esPotenciaDeDos(grupos.length)) {
+    throw new AppError(
+      'La cantidad de grupos tiene que ser potencia de 2 (2 o más) para armar las eliminatorias.',
+      409
+    );
+  }
+  if (porGrupo.some((ids) => ids.length < corte)) {
+    throw new AppError(
+      `Cada grupo necesita al menos ${corte} equipos para clasificar ${corte} por grupo.`,
+      409
+    );
+  }
+
+  return ordenarSemillasDeGrupos(porGrupo);
+};
+
+/**
+ * Arma el cuadro de la eliminatoria que sigue a una fase de liga o de grupos.
+ * Clasifican los primeros `lineaDeCorte` de la tabla (en grupos, de cada grupo)
+ * y se siembran por posición, sin sorteo:
+ * - Liga (liguilla, 6.4): el 1.° se cruza con el último clasificado, el 2.° con
+ *   el anteúltimo, y así hacia el medio. Si los clasificados no son potencia de
+ *   2, los byes son para los mejor ubicados.
+ * - Grupos (6.5): el grupo i se cruza con el grupo i + G/2, con posiciones
+ *   invertidas (1.° del grupo A contra 2.° del B). No hay byes.
+ * Con ida y vuelta cada cruce da dos filas.
+ */
+const armarCuadroDeSiguienteFase = async (
+  torneoId: number,
+  fase: FasePublica,
+  siguiente: FasePublica,
+  sistemaPuntuacion: SistemaPuntuacion
+) => {
+  const corte = fase.lineaDeCorte;
+  if (corte === null) {
+    throw new AppError(
+      'La fase no tiene línea de corte: no se puede armar la fase siguiente.',
+      409
+    );
+  }
+
+  // La tabla ya viene ordenada: la posición 1 es la semilla 1.
+  const { filas } = await calcularTablaDeFase(
+    torneoId,
+    fase,
+    sistemaPuntuacion
+  );
+  const clasificados =
+    fase.tipo === TIPO_FASE_GRUPOS
+      ? clasificadosDeGrupos(filas, corte)
+      : filas.filter((fila) => fila.posicion <= corte).map((f) => f.equipoId);
+
+  const partidos = asignarEquipos(
+    generarBracket(clasificados.length),
+    clasificados
+  );
+  return siguiente.idaYVuelta ? expandirIdaYVuelta(partidos) : partidos;
+};
+
+/**
+ * El campeón del torneo, al cerrar su última fase. En eliminación es el ganador
+ * de la final (en ida y vuelta, el que marcó el organizador en la vuelta); en
+ * liga, el 1.° de la tabla (un empate en el 1.° ya bloqueó el cierre). Si no se
+ * puede saber, 409.
+ */
+const determinarCampeon = async (
+  torneoId: number,
+  fase: FasePublica,
+  sistemaPuntuacion: SistemaPuntuacion
+): Promise<number> => {
+  let campeonId: number | null = null;
+
+  if (fase.tipo === TIPO_FASE_ELIMINACION) {
+    campeonId = await faseRepository.buscarGanadorDeLaFinal(fase.id);
+  } else if (fase.tipo === TIPO_FASE_LIGA) {
+    const { filas } = await calcularTablaDeFase(
+      torneoId,
+      fase,
+      sistemaPuntuacion
+    );
+    campeonId = filas[0]?.equipoId ?? null;
+  }
+
+  if (campeonId === null) {
+    throw new AppError('No se pudo determinar el campeón del torneo.', 409);
+  }
+  return campeonId;
+};
+
 /**
  * Cierra una fase: la pasa a cerrada y, con eso, sus resultados quedan
  * bloqueados (cargarResultado solo acepta fases activas). El torneo tiene que
@@ -45,17 +174,17 @@ const contarPendientes = (fase: FasePublica): Promise<number> =>
  * cerrar (409), ni con un empate en puntos relevante sin resolver (409): lo
  * resuelve el organizador con la ventaja de desempate (6.3).
  *
- * Esta función solo cierra la fase. Lo que viene después se engancha acá en
- * las otras tarjetas: la generación de la fase siguiente (6.4 y 6.5) o el
- * cierre del torneo (6.6). La fase siguiente ya existe, pendiente y sin
- * enfrentamientos, desde que se creó el torneo: generarla es crear sus
- * enfrentamientos y pasarla a activa, no crear la fase.
+ * Si la fase es una liga o de grupos y el formato sigue con una eliminatoria
+ * (liguilla, 6.4; grupos, 6.5), al cerrarla se arma el cuadro con los
+ * clasificados y se activa la fase siguiente, todo en la misma transacción.
+ * Si era la última fase (6.6), el torneo pasa a finalizado con su campeón, en la
+ * misma transacción.
  */
 export const cerrarFase = async (
   torneoId: number,
   faseId: number,
   usuarioId: number
-): Promise<FasePublica> => {
+): Promise<FaseCerrada> => {
   const torneo = await obtenerTorneo(torneoId, usuarioId);
   const fase = await faseRepository.buscarFasePorId(faseId);
 
@@ -91,7 +220,47 @@ export const cerrarFase = async (
     }
   }
 
-  return faseRepository.cerrarFase(faseId);
+  const siguiente =
+    fase.tipo === TIPO_FASE_LIGA || fase.tipo === TIPO_FASE_GRUPOS
+      ? await faseRepository.buscarFasePorOrden(torneoId, fase.orden + 1)
+      : null;
+
+  if (siguiente === null) {
+    const campeonId = await determinarCampeon(
+      torneoId,
+      fase,
+      torneo.sistemaPuntuacion
+    );
+    const cerrada = await faseRepository.cerrarFaseYFinalizarTorneo(
+      faseId,
+      torneoId,
+      campeonId
+    );
+    return { ...cerrada, faseSiguiente: null };
+  }
+
+  if (
+    siguiente.tipo !== TIPO_FASE_ELIMINACION ||
+    siguiente.estado !== ESTADO_FASE_PENDIENTE
+  ) {
+    throw new AppError(
+      'La fase siguiente no es una eliminatoria pendiente: no se puede armar.',
+      409
+    );
+  }
+
+  const partidos = await armarCuadroDeSiguienteFase(
+    torneoId,
+    fase,
+    siguiente,
+    torneo.sistemaPuntuacion
+  );
+  const cerrada = await faseRepository.cerrarFaseYActivarSiguiente(
+    faseId,
+    siguiente.id,
+    partidos
+  );
+  return { ...cerrada, torneo: null };
 };
 
 /**

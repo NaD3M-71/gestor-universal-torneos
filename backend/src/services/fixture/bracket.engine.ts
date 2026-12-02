@@ -276,3 +276,42 @@ export function expandirIdaYVuelta(
     ];
   });
 }
+
+// Orden de las semillas para una eliminatoria que sale de una fase de grupos.
+// porGrupo trae, por cada grupo, los ids de sus clasificados de mejor a peor
+// posición (todos los grupos con la misma cantidad K). El grupo i se cruza con
+// el grupo i + G/2 y con posiciones invertidas: la posición p de uno contra la
+// K+1-p del otro (con K = 2, 1.° A contra 2.° B y 2.° A contra 1.° B). Cada
+// cruce ocupa un par de semillas (k y N+1-k), así que el bracket estándar los
+// ubica como siempre. Se ordenan por posición y después por par de grupos, para
+// que los de un mismo grupo queden en mitades distintas cuando se puede.
+// G y K son potencias de 2: el cuadro tiene G*K equipos, sin byes.
+export function ordenarSemillasDeGrupos(porGrupo: number[][]): number[] {
+  const cantidadGrupos = porGrupo.length;
+  const clasificados = porGrupo[0]?.length ?? 0;
+
+  if (cantidadGrupos < 2 || cantidadGrupos % 2 !== 0) {
+    throw new Error('Se necesita una cantidad par de grupos (2 o más)');
+  }
+  if (clasificados < 1 || porGrupo.some((g) => g.length !== clasificados)) {
+    throw new Error('Todos los grupos tienen que aportar la misma cantidad');
+  }
+
+  const mitad = cantidadGrupos / 2;
+  const cruces: [number, number][] = [];
+  for (let p = 0; p < clasificados; p++) {
+    for (let g = 0; g < mitad; g++) {
+      cruces.push([
+        porGrupo[g]?.[p] as number,
+        porGrupo[g + mitad]?.[clasificados - 1 - p] as number,
+      ]);
+    }
+  }
+
+  // El cruce k toma las semillas k y N+1-k: los equipos A van en la primera
+  // mitad de la lista y sus rivales, en orden inverso, en la segunda.
+  return [
+    ...cruces.map(([equipoA]) => equipoA),
+    ...[...cruces].reverse().map(([, equipoB]) => equipoB),
+  ];
+}

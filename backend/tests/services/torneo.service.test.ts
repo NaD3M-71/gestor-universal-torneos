@@ -1038,6 +1038,43 @@ describe('iniciarTorneo', () => {
     }
   );
 
+  describe('fase de grupos', () => {
+    const iniciarGrupos = async (grupos: (number | null)[]) => {
+      buscarMock.mockResolvedValue(
+        torneoDe('grupos_eliminatorias', { cantidadGrupos: 2 })
+      );
+      listarEquiposMock.mockResolvedValue(
+        grupos.map((grupo, i) => ({ ...equiposDe(1)[0]!, id: i + 1, grupo }))
+      );
+      await iniciarTorneo(1, USUARIO_ID);
+    };
+
+    it('genera un todos contra todos dentro de cada grupo, sin cruces', async () => {
+      await iniciarGrupos([1, 1, 1, 2, 2, 2]);
+
+      const partidos = iniciarMock.mock.calls[0]![3]!;
+      expect(partidos).toHaveLength(6);
+      partidos.forEach((p) => {
+        const mismoGrupo = p.equipoAId <= 3 === p.equipoBId <= 3;
+        expect(mismoGrupo).toBe(true);
+      });
+    });
+
+    it('la instancia lleva el grupo y la fecha', async () => {
+      await iniciarGrupos([1, 1, 2, 2]);
+
+      const instancias = iniciarMock.mock.calls[0]![3]!.map((p) => p.instancia);
+      expect(instancias).toEqual(['grupo_1_fecha_1', 'grupo_2_fecha_1']);
+    });
+
+    it('responde 409 si un grupo tiene un solo equipo', async () => {
+      await expect(iniciarGrupos([1, 1, 1, 2])).rejects.toMatchObject({
+        statusCode: 409,
+      });
+      expect(iniciarMock).not.toHaveBeenCalled();
+    });
+  });
+
   it('en un formato con dos fases solo activa la primera: la segunda queda pendiente', async () => {
     buscarMock.mockResolvedValue(torneoLiguilla);
 
@@ -1276,15 +1313,6 @@ describe('iniciarTorneo', () => {
 
       expect(enfrentamientos).toHaveLength(6);
       expect(instanciasDe(enfrentamientos)).toHaveLength(3);
-    });
-
-    it('en grupos_eliminatorias no genera enfrentamientos todavía', async () => {
-      buscarMock.mockResolvedValue(torneoGrupos);
-      listarEquiposMock.mockResolvedValue(equiposDe(8, 1));
-
-      await iniciarTorneo(1, USUARIO_ID);
-
-      expect(enfrentamientosGenerados()).toEqual([]);
     });
   });
 
