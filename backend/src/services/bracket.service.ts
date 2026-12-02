@@ -3,6 +3,7 @@ import * as posicionRepository from '@repositories/posicion.repository';
 import { elegirFase } from '@services/posicion.service';
 import { obtenerTorneo } from '@services/torneo.service';
 import { AppError } from '../middlewares/errors/AppError';
+import type { FasePublica } from '../types/fase';
 import type {
   BracketTorneo,
   CruceIdaYVuelta,
@@ -218,6 +219,36 @@ export const armarRondasIdaYVuelta = (
 };
 
 /**
+ * Cuadro de una fase de eliminación ya elegida, sin chequear de quién es el
+ * torneo: lo usan obtenerBracket (con sesión) y la vista pública (7.1). Si la
+ * fase es a ida y vuelta, cada ronda trae cruces con sus dos partidos (ver
+ * armarRondasIdaYVuelta).
+ */
+export const armarBracketDeFase = async (
+  fase: FasePublica
+): Promise<BracketTorneo> => {
+  const enfrentamientos = await bracketRepository.listarEnfrentamientosDeFase(
+    fase.id
+  );
+
+  if (fase.idaYVuelta) {
+    return {
+      faseId: fase.id,
+      estado: fase.estado,
+      idaYVuelta: true,
+      rondas: armarRondasIdaYVuelta(enfrentamientos),
+    };
+  }
+
+  return {
+    faseId: fase.id,
+    estado: fase.estado,
+    idaYVuelta: false,
+    rondas: armarRondas(enfrentamientos),
+  };
+};
+
+/**
  * Cuadro de una fase de eliminación de un torneo del organizador (404 si no
  * es suyo). Sin faseId usa la fase activa. Si la fase es a ida y vuelta, cada
  * ronda trae cruces con sus dos partidos (ver armarRondasIdaYVuelta). Las fases de liga o grupos no se
@@ -239,23 +270,5 @@ export const obtenerBracket = async (
     );
   }
 
-  const enfrentamientos = await bracketRepository.listarEnfrentamientosDeFase(
-    fase.id
-  );
-
-  if (fase.idaYVuelta) {
-    return {
-      faseId: fase.id,
-      estado: fase.estado,
-      idaYVuelta: true,
-      rondas: armarRondasIdaYVuelta(enfrentamientos),
-    };
-  }
-
-  return {
-    faseId: fase.id,
-    estado: fase.estado,
-    idaYVuelta: false,
-    rondas: armarRondas(enfrentamientos),
-  };
+  return armarBracketDeFase(fase);
 };
