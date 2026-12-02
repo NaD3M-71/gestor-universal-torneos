@@ -1,39 +1,45 @@
 import { axiosClient } from "@axios-client";
 import type {
-  UsuarioPublico,
   CredencialesLogin,
   DatosRegistro,
+  RespuestaUsuario,
+  UsuarioPublico,
 } from "../types/auth.types";
 
-// Interfaces para tipar la respuesta exacta que manda el backend de Node
-interface AuthResponse {
-  usuario: UsuarioPublico;
-}
+/**
+ * Capa de acceso a la API para autenticación.
+ * No gestiona estado de React ni muestra notificaciones directamente:
+ * realiza la petición HTTP y devuelve los datos tipados (o lanza `ApiClientError`
+ * vía el interceptor de `axiosClient` si algo falla).
+ */
 
 export const authService = {
+  /** Inicia sesión con email y contraseña; el backend setea la cookie HttpOnly. */
   async login(credenciales: CredencialesLogin): Promise<UsuarioPublico> {
-    // El backend responde: { usuario: { id, nombre, apellido, email } }
-    const { data } = await axiosClient.post<AuthResponse>(
+    const { data } = await axiosClient.post<RespuestaUsuario>(
       "/auth/login",
       credenciales,
     );
     return data.usuario;
   },
 
+  /** Registra un nuevo organizador y devuelve los datos públicos creados. */
   async register(datos: DatosRegistro): Promise<UsuarioPublico> {
-    const { data } = await axiosClient.post<AuthResponse>(
+    const { data } = await axiosClient.post<RespuestaUsuario>(
       "/auth/registro",
       datos,
     );
     return data.usuario;
   },
 
+  /** Cierra la sesión activa en el backend (limpia la cookie HttpOnly). */
   async logout(): Promise<void> {
     await axiosClient.post("/auth/logout");
   },
 
-  getCurrentUser: async (): Promise<UsuarioPublico> => {
-    const response = await axiosClient.get("/auth/me");
-    return response.data.usuario;
+  /** Obtiene el usuario autenticado a partir de la cookie de sesión actual. */
+  async getCurrentUser(): Promise<UsuarioPublico> {
+    const { data } = await axiosClient.get<RespuestaUsuario>("/auth/yo");
+    return data.usuario;
   },
 };

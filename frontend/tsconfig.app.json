@@ -26,8 +26,11 @@
     "paths": {
       "@features/*": ["./src/features/*"],
       "@components/*": ["./src/shared/components/*"],
+      "@utils/*": ["./src/shared/utils/*"],
       "@axios-client": ["./src/shared/api/axiosClient.ts"],
+      "@api/*": ["./src/shared/api/*"],
+      "@stores/*": ["./src/shared/stores/*"]
     },
   },
-  "include": ["src", "src/features/auth/hooks/useAuthForm.ts", "src/tests/features/auth/useAuthForm.test.tsx", "src/shared/utils/errorHandler.ts", "src/tests/features/auth/errorHandler.test.ts"]
+  "include": ["src", "src/features/auth1/hooks/useAuthForm.ts", "src/tests/features/auth/useAuthForm.test.tsx", "src/shared/utils/mapBackendFieldErrors.ts", "src/tests/features/auth/errorHandler.test.ts"]
 }

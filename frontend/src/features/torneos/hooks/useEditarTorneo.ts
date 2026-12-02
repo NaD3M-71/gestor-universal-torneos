@@ -14,7 +14,8 @@ import {
 } from "../../equipos/service/equipoService";
 import type { Torneo } from "../types/torneo.types";
 import type { Equipo } from "../../equipos/types/equipo.types";
-import type { ConfirmVariant } from "@components/ui/ConfirmModal";
+
+export type ConfirmVariant = "primary" | "danger" | "warning";
 
 interface ModalConfirmConfig {
   isOpen: boolean;
@@ -64,8 +65,7 @@ export const useEditarTorneo = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Estados para notificaciones Toast y Modal de Confirmación custom
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  // Estados para notificaciones
   const [isProcessingModal, setIsProcessingModal] = useState<boolean>(false);
   const [modalConfig, setModalConfig] = useState<ModalConfirmConfig>({
     isOpen: false,
@@ -161,7 +161,6 @@ export const useEditarTorneo = () => {
 
       setNombreEquipo("");
       setIntegrantesInput("");
-      setToastMessage(`Equipo "${nuevoEquipo.nombre}" inscripto.`);
     } catch (err: unknown) {
       const mensaje = formatearErrorBackend(
         err,
@@ -191,7 +190,6 @@ export const useEditarTorneo = () => {
             delete copy[equipoId];
             return copy;
           });
-          setToastMessage(`Equipo eliminado.`);
         } catch (err: unknown) {
           const mensaje = formatearErrorBackend(
             err,
@@ -284,8 +282,6 @@ export const useEditarTorneo = () => {
       if (equiposActualizados && Array.isArray(equiposActualizados)) {
         setEquipos(equiposActualizados);
       }
-
-      setToastMessage("¡Grupos guardados correctamente!");
     } catch (err: unknown) {
       const mensaje = formatearErrorBackend(
         err,
@@ -307,8 +303,6 @@ export const useEditarTorneo = () => {
         gruposNuevos[eq.id] = eq.grupo;
       });
       setAsignacionesGrupos(gruposNuevos);
-
-      setToastMessage("¡Sorteo de grupos realizado con éxito!");
     } catch (err: unknown) {
       const mensaje = formatearErrorBackend(
         err,
@@ -409,8 +403,6 @@ export const useEditarTorneo = () => {
     handleEliminarEquipo,
     handleIniciarTorneo,
     handleCancelarTorneo,
-    toastMessage,
-    cerrarToast: () => setToastMessage(null),
     modalConfig,
     cerrarModal,
     isProcessingModal,

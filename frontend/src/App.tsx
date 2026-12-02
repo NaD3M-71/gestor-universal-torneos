@@ -1,5 +1,7 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { queryClient } from "@api/queryClient";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-import { AuthProvider, LoginView, RegisterView } from "@features/auth";
+import { useCurrentUserQuery, LoginView, RegisterView } from "@features/auth";
 import { HomeView } from "@features/home";
 import { MainLayout } from "@components/Layout";
 import { ProtectedRoute } from "@components/ProtectedRoute";
@@ -9,28 +11,34 @@ import {
   EditarTorneoView,
 } from "@features/torneos";
 
+function SessionInitializer() {
+  useCurrentUserQuery();
+  return null;
+}
+
 export default function App() {
   return (
-    // BrowserRouter envuelve toda la app para habilitar el sistema de URLs del navegador
-    <BrowserRouter>
-      {/* AuthProvider provee el estado global de sesión de usuario*/}
-      <AuthProvider>
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter>
+        <SessionInitializer />
         <Routes>
-          {/* Todas las rutas dependen del MainLayout general */}
           <Route element={<MainLayout />}>
             <Route path="/" element={<HomeView />} />
             <Route path="/login" element={<LoginView />} />
             <Route path="/registro" element={<RegisterView />} />
-          </Route>
 
-          {/* Rutas Protegidas */}
-          <Route element={<ProtectedRoute />}>
-            <Route path="/torneos" element={<MisTorneosView />} />
-            <Route path="/torneos/nuevo" element={<CrearTorneoView />} />
-            <Route path="/torneos/:id/editar" element={<EditarTorneoView />} />
+            {/* Rutas Protegidas */}
+            <Route element={<ProtectedRoute />}>
+              <Route path="/torneos" element={<MisTorneosView />} />
+              <Route path="/torneos/nuevo" element={<CrearTorneoView />} />
+              <Route
+                path="/torneos/:id/editar"
+                element={<EditarTorneoView />}
+              />
+            </Route>
           </Route>
         </Routes>
-      </AuthProvider>
-    </BrowserRouter>
+      </BrowserRouter>
+    </QueryClientProvider>
   );
 }

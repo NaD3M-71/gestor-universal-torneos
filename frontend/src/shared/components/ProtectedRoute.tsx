@@ -1,23 +1,21 @@
 import { Navigate, Outlet } from "react-router-dom";
-import { useAuth } from "../../features/auth";
+import { useAuthStore } from "@features/auth";
 
-export const ProtectedRoute = () => {
-  const { user, isLoading } = useAuth();
+export function ProtectedRoute() {
+  const usuario = useAuthStore((state) => state.usuario);
+  const sessionChecked = useAuthStore((state) => state.sessionChecked);
 
-  // Mostrar pantalla/spinner de carga
-  if (isLoading) {
+  if (!sessionChecked) {
     return (
-      <div className="flex justify-center items-center h-screen">
-        <p>Cargando sesión...</p>
+      <div className="flex min-h-[50vh] items-center justify-center text-sm text-grafito">
+        Verificando sesión...
       </div>
     );
   }
 
-  // Si no hay usuario autenticado, redirigir al login
-  if (!user) {
+  if (!usuario) {
     return <Navigate to="/login" replace />;
   }
 
-  // Si hay usuario, permitir ver la vista protegida
   return <Outlet />;
-};
+}

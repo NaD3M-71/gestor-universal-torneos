@@ -1,12 +1,14 @@
-import { describe, it, expect } from "vitest";
-import { renderHook, act } from "@testing-library/react";
-import { useAuthForm } from "../../../features/auth/hooks/useAuthForm";
-import { AuthProvider } from "../../../features/auth";
-import { BrowserRouter } from "react-router-dom";
-import { waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import { renderHook, act, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  useLoginForm,
+  useRegisterForm,
+} from "../../../features/auth/hooks/useAuthForms";
+import { authService } from "../../../features/auth/services/auth.service";
+import { useAuthStore } from "../../../features/auth/stores/useAuthStore";
 
-// SIMULACIÓN: Inventamos un "falso" sistema de autenticación para que el hook
-// no intente conectarse al backend real ni rompa durante la prueba
 vi.mock("../../../features/auth/services/auth.service", () => ({
   authService: {
     getCurrentUser: vi.fn().mockResolvedValue(null),
@@ -16,99 +18,129 @@ vi.mock("../../../features/auth/services/auth.service", () => ({
   },
 }));
 
-// ENTORNO: creamos u contenedor básico para que las funciones de navegación de React Router
-// no se quejen por falta de contexto
-const wrapper = ({ children }: { children: React.ReactNode }) => (
-  <BrowserRouter>
-    <AuthProvider>{children}</AuthProvider>
-  </BrowserRouter>
-);
+const createWrapper = () => {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false },
+      mutations: { retry: false },
+    },
+  });
 
-describe("Pruebas para el hook useAuthForm", () => {
-  // Limpiamos cualquier simulación antes de cada prueba individual
+  return function Wrapper({ children }: { children: ReactNode }) {
+    return (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+  };
+};
+
+describe("Pruebas para los hooks useLoginForm y useRegisterForm", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-  });
-
-  /**
-   * Verifica que el hook inicialice correctamente las funciones de control
-   * de react-hook-form tanto para 'login' como para 'register'.
-   */
-  it("debe inicializarse correctamente y exponer las funciones del formulario", async () => {
-    // Ejecutamos el hook simulando que estamos en la pantalla de 'login'
-    const { result } = renderHook(() => useAuthForm("login"), { wrapper });
-
-    // Validamos que devuelva las propiedades esenciales del formulario
-    expect(result.current.handleSubmit).toBeDefined();
-    expect(result.current.register).toBeDefined();
-    expect(result.current.getInputClass).toBeDefined();
-    await waitFor(() => {
-      expect(result.current.isLoading).toBe(false);
+    useAuthStore.setState({
+      usuario: null,
+      sessionChecked: false,
+      error: null,
     });
   });
 
-  /**
-   * Valida que el formulario maneje de forma correcta el estado de errores
-   * al inicializarse vacío.
-   */
-  it("debe iniciar sin errores en el estado de react-hook-form", () => {
-    const { result } = renderHook(() => useAuthForm("register"), { wrapper });
+  it("debe inicializar useLoginForm correctamente y exponer form, formError, isSubmitting y resetErrors", () => {
+    const { result } = renderHook(() => useLoginForm(), {
+      wrapper: createWrapper(),
+    });
 
-    // El objeto errors de react-hook-form debe estar vacío al arrancar
-    expect(result.current.errors).toEqual({});
+    expect(result.current.form).toBeDefined();
+    expect(result.current.form.state.values).toEqual({
+      email: "",
+      contrasenia: "",
+    });
+    expect(result.current.formError).toBeNull();
+    expect(result.current.isSubmitting).toBe(false);
+    expect(typeof result.current.resetErrors).toBe("function");
   });
 
-  /**
-   * Prueba que la función auxiliar de estilos devuelva la clase base correcta
-   * cuando no hay errores en el campo.
-   */
-  it("debe retornar la clase de input normal cuando no hay error", () => {
-    const { result } = renderHook(() => useAuthForm("login"), { wrapper });
+  it("debe enviar credenciales limpias en login y disparar onSuccess", async () => {
+    const usuarioMock = {
+      id: 1,
+      nombre: "Daniela",
+      apellido: "Romero",
+      email: "daniela@ejemplo.com",
+      rol: "organizador",
+    };
 
-    const claseInput = result.current.getInputClass(
-      false,
-      "focus:border-dorado",
-    );
+    vi.mocked(authService.login).mockResolvedValueOnce(usuarioMock);
+    const onSuccess = vi.fn();
 
-    // Verificamos que contenga las clases base y de enfoque esperadas
-    expect(claseInput).toContain("w-full");
-    expect(claseInput).toContain("border-slate-700");
-    expect(claseInput).toContain("focus:border-dorado");
-  });
+    const { result } = renderHook(() => useLoginForm({ onSuccess }), {
+      wrapper: createWrapper(),
+    });
 
-  /**
-   * Prueba que la función de estilos pinte de rojo el borde si el campo tiene un error asociado.
-   */
-  it("debe retornar la clase de input con borde rojo cuando hay un error", () => {
-    const { result } = renderHook(() => useAuthForm("login"), { wrapper });
+    act(() => {
+      result.current.form.setFieldValue("email", "  daniela@ejemplo.com  ");
+      result.current.form.setFieldValue("contrasenia", "ClaveSegura123");
+    });
 
-    const claseInputConError = result.current.getInputClass(true);
-
-    // Verificamos que aplique las clases de error en rojo
-    expect(claseInputConError).toContain("border-red-500");
-    expect(claseInputConError).toContain("focus:border-red-500");
-  });
-
-  /**
-   *  Verificar la validación de contraseñas desiguales en el registro
-   */
-
-  it("debe registrar un error si las contraseñas no coinciden en modo registro", async () => {
-    // Renderizamos el hook en modo 'register'
-    const { result } = renderHook(() => useAuthForm("register"), { wrapper });
-
-    // Simulamos un evento de envío de formulario (submit)
-    const eventoSimulado = {
-      preventDefault: () => {},
-    } as unknown as React.FormEvent<HTMLFormElement>;
-
-    // Ejecutamos el envío de forma asíncrona dentro de act() para que React procese los cambios de estado
     await act(async () => {
-      await result.current.handleSubmit(eventoSimulado);
+      await result.current.form.handleSubmit();
     });
 
-    // Como no ingresamos datos, react-hook-form validará los campos obligatorios o vacíos.
-    // Lo importante es verificar que el sistema de errores de react-hook-form está activo y respondiendo.
-    expect(result.current.errors).toBeDefined();
+    await waitFor(() => {
+      expect(authService.login).toHaveBeenCalledWith({
+        email: "daniela@ejemplo.com",
+        contrasenia: "ClaveSegura123",
+      });
+      expect(onSuccess).toHaveBeenCalledTimes(1);
+      expect(result.current.formError).toBeNull();
+    });
+  });
+
+  it("debe mostrar formError cuando login falla con un error general", async () => {
+    vi.mocked(authService.login).mockRejectedValueOnce({
+      message: "Credenciales inválidas.",
+      status: 401,
+    });
+
+    const { result } = renderHook(() => useLoginForm(), {
+      wrapper: createWrapper(),
+    });
+
+    act(() => {
+      result.current.form.setFieldValue("email", "correo@ejemplo.com");
+      result.current.form.setFieldValue("contrasenia", "mala");
+    });
+
+    await act(async () => {
+      await result.current.form.handleSubmit();
+    });
+
+    await waitFor(() => {
+      expect(result.current.formError).toBe("Credenciales inválidas.");
+    });
+
+    act(() => {
+      result.current.resetErrors();
+    });
+
+    expect(result.current.formError).toBeNull();
+  });
+
+  it("debe bloquear el envío y mostrar error si las contraseñas no coinciden en registro", async () => {
+    const { result } = renderHook(() => useRegisterForm(), {
+      wrapper: createWrapper(),
+    });
+
+    act(() => {
+      result.current.form.setFieldValue("nombre", "Ana");
+      result.current.form.setFieldValue("apellido", "Pérez");
+      result.current.form.setFieldValue("email", "ana@ejemplo.com");
+      result.current.form.setFieldValue("contrasenia", "12345678");
+      result.current.form.setFieldValue("confirmarContrasenia", "87654321");
+    });
+
+    await act(async () => {
+      await result.current.form.handleSubmit();
+    });
+
+    expect(result.current.formError).toBe("Las contraseñas no coinciden.");
+    expect(authService.register).not.toHaveBeenCalled();
   });
 });

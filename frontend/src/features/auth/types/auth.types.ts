@@ -1,6 +1,8 @@
-// Tipos y DTOs (UsuarioPublico, Credenciales, etc.)
-// lo alineamos con lo del backend
-
+/**
+ * Datos públicos del organizador autenticado devueltos por el backend
+ * dentro de `{ usuario }` en `/api/auth/registro`, `/api/auth/login` y `/api/auth/yo`.
+ * El `id` permite contrastar con `torneo.creador_id` para validar permisos.
+ */
 export interface UsuarioPublico {
   id: number;
   nombre: string;
@@ -8,11 +10,17 @@ export interface UsuarioPublico {
   email: string;
 }
 
+/**
+ * Credenciales enviadas a `POST /api/auth/login`.
+ */
 export interface CredencialesLogin {
   email: string;
   contrasenia: string;
 }
 
+/**
+ * Datos requeridos por `POST /api/auth/registro` para crear un organizador.
+ */
 export interface DatosRegistro {
   nombre: string;
   apellido: string;
@@ -20,12 +28,10 @@ export interface DatosRegistro {
   contrasenia: string;
 }
 
-// Lo que el contexto global va a ofrecer a toda la app
-export interface AuthContextType {
-  user: UsuarioPublico | null;
-  isAuthenticated: boolean;
-  isLoading: boolean;
-  login: (credenciales: CredencialesLogin) => Promise<void>;
-  register: (datos: DatosRegistro) => Promise<void>;
-  logout: () => Promise<void>;
+/**
+ * Respuesta estándar del backend cuando devuelve un usuario (`201` en registro,
+ * `200` en login y `200` en `/api/auth/yo`).
+ */
+export interface RespuestaUsuario {
+  usuario: UsuarioPublico;
 }
