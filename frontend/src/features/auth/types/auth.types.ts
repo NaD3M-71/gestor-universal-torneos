@@ -1,6 +1,6 @@
 /**
  * Datos públicos del organizador autenticado devueltos por el backend
- * dentro de `{ usuario }` en `/api/auth/registro`, `/api/auth/login` y `/api/auth/yo`.
+ * dentro de `{ usuario }` en `/api/auth/registro`, `/api/auth/login` y `/api/auth/me`.
  * El `id` permite contrastar con `torneo.creador_id` para validar permisos.
  */
 export interface UsuarioPublico {
@@ -30,7 +30,7 @@ export interface DatosRegistro {
 
 /**
  * Respuesta estándar del backend cuando devuelve un usuario (`201` en registro,
- * `200` en login y `200` en `/api/auth/yo`).
+ * `200` en login y `200` en `/api/auth/me`).
  */
 export interface RespuestaUsuario {
   usuario: UsuarioPublico;

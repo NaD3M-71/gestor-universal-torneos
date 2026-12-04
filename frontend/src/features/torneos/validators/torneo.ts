@@ -1,13 +1,31 @@
 import { z } from "zod";
 import { esPotenciaDeDos } from "../utils/torneoCalculos";
 
+const numeroOpcional = z.custom<number | null>(
+  (val) => val === null || (typeof val === "number" && Number.isInteger(val)),
+  { message: "Debe ser un número entero." },
+);
+
+const cantidadParticipantesSchema = z.custom<number>(
+  (val) =>
+    typeof val === "number" &&
+    !Number.isNaN(val) &&
+    Number.isInteger(val) &&
+    val >= 2 &&
+    val <= 128,
+  {
+    message: "La cantidad de participantes debe ser un entero entre 2 y 128.",
+  },
+);
+
 export const crearTorneoSchema = z
   .object({
     nombre: z
       .string()
+      .trim()
       .min(1, "El nombre es obligatorio.")
       .max(150, "El nombre no puede superar los 150 caracteres."),
-    descripcion: z.string().optional(),
+    descripcion: z.string(),
     formato: z.enum([
       "liga_simple",
       "liga_doble",
@@ -21,29 +39,14 @@ export const crearTorneoSchema = z
       "futbol_clasico",
       "sistema_alternativo",
     ]),
-    fechaInicio: z.string().optional(),
-
-    participantesPorGrupo: z
-      .number("Ingrese un valor válido")
-      .min(2, "Mínimo 2 por grupo.")
-      .optional(),
-    cantidadGrupos: z.number("Ingrese un valor válido").nullable().optional(),
-    cantidadParticipantes: z
-      .number("Debe ser un numero entero entre 2 y 128")
-      .min(2, "El torneo requiere al menos 2 participantes.")
-      .max(
-        128,
-        "El torneo no puede superar el límite de 128 participantes en total.",
-      ),
-    lineaCorte: z
-      .number("Ingrese un valor válido")
-      .min(1, "Debe clasificar al menos 1 equipo.")
-      .nullable()
-      .optional(),
-    idaYVuelta: z.boolean().optional(),
+    fechaInicio: z.string(),
+    participantesPorGrupo: numeroOpcional,
+    cantidadGrupos: numeroOpcional,
+    cantidadParticipantes: cantidadParticipantesSchema,
+    lineaDeCorte: numeroOpcional,
+    idaYVuelta: z.boolean(),
   })
   .superRefine((data, ctx) => {
-    // FASE DE GRUPOS + ELIMINATORIAS
     if (data.formato === "grupos_eliminatorias") {
       if (!data.cantidadGrupos) {
         ctx.addIssue({
@@ -61,51 +64,56 @@ export const crearTorneoSchema = z
       }
 
       if (
-        data.lineaCorte === null ||
-        data.lineaCorte === undefined ||
-        isNaN(data.lineaCorte) ||
-        data.lineaCorte < 1
+        data.participantesPorGrupo !== null &&
+        data.participantesPorGrupo < 2
       ) {
         ctx.addIssue({
           code: "custom",
-          path: ["lineaCorte"],
-          message: "La línea de corte es obligatoria en este formato.",
+          path: ["participantesPorGrupo"],
+          message: "Mínimo 2 participantes por grupo.",
+        });
+      }
+
+      if (data.lineaDeCorte === null || data.lineaDeCorte < 1) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["lineaDeCorte"],
+          message: "La línea de corte es obligatoria (mínimo 1).",
+        });
+      } else if (!esPotenciaDeDos(data.lineaDeCorte)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["lineaDeCorte"],
+          message:
+            "Los clasificados por grupo deben ser potencia de 2 (1, 2, 4...).",
         });
       } else if (
-        data.participantesPorGrupo &&
-        data.lineaCorte >= data.participantesPorGrupo
+        data.cantidadGrupos &&
+        data.lineaDeCorte >
+          Math.floor(data.cantidadParticipantes / data.cantidadGrupos)
       ) {
         ctx.addIssue({
           code: "custom",
-          path: ["lineaCorte"],
+          path: ["lineaDeCorte"],
           message:
-            "No pueden clasificar todos ni más de los que integran el grupo.",
+            "Los clasificados por grupo no pueden superar los participantes de un grupo.",
         });
       }
     }
 
-    // LIGUILLA + PLAYOFFS
     if (data.formato === "liguilla_eliminacion") {
-      if (
-        data.lineaCorte === null ||
-        data.lineaCorte === undefined ||
-        isNaN(data.lineaCorte) ||
-        data.lineaCorte < 2
-      ) {
+      if (data.lineaDeCorte === null || data.lineaDeCorte < 2) {
         ctx.addIssue({
           code: "custom",
-          path: ["lineaCorte"],
+          path: ["lineaDeCorte"],
           message: "La línea de corte es obligatoria y debe ser al menos 2.",
         });
-      } else if (
-        data.cantidadParticipantes &&
-        data.lineaCorte >= data.cantidadParticipantes
-      ) {
+      } else if (data.lineaDeCorte > data.cantidadParticipantes) {
         ctx.addIssue({
           code: "custom",
-          path: ["lineaCorte"],
+          path: ["lineaDeCorte"],
           message:
-            "Los clasificados deben ser menores al total de participantes en fase regular.",
+            "Los clasificados no pueden superar la cantidad de participantes.",
         });
       }
     }

@@ -126,7 +126,7 @@ describe("axiosClient", () => {
     expect(onExpired).toHaveBeenCalledTimes(1);
   });
 
-  it("NO dispara onSessionExpired ante un 401 en /auth/login o /auth/yo", async () => {
+  it("NO dispara onSessionExpired ante un 401 en /auth/login o /auth/me", async () => {
     const { axiosClient, setSessionExpiredHandler, ApiClientError } =
       await cargarModuloCliente();
     const onExpired = vi.fn();
@@ -144,7 +144,7 @@ describe("axiosClient", () => {
     await expect(axiosClient.post("/auth/login", {})).rejects.toBeInstanceOf(
       ApiClientError,
     );
-    await expect(axiosClient.get("/auth/yo")).rejects.toBeInstanceOf(
+    await expect(axiosClient.get("/auth/me")).rejects.toBeInstanceOf(
       ApiClientError,
     );
     expect(onExpired).not.toHaveBeenCalled();

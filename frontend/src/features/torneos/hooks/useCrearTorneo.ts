@@ -1,105 +1,165 @@
-import { useState, useEffect, useMemo } from "react";
-import { useForm } from "react-hook-form";
+import { useMemo, useState } from "react";
+import { useForm, useSelector } from "@tanstack/react-form";
 import { useNavigate } from "react-router-dom";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { crearTorneo } from "../service/torneoService";
+import { useCrearTorneoMutation } from "./useTorneoQueries";
 import { crearTorneoSchema, type CrearTorneoForm } from "../validators/torneo";
-import { type CrearTorneoDTO } from "../types/torneo.types";
+import type {
+  CrearTorneoDTO,
+  FormatoTorneo,
+  SistemaPuntuacion,
+} from "../types/torneo.types";
 import {
   calcularLlaveAsimetrica,
   esPotenciaDeDos,
 } from "../utils/torneoCalculos";
+import {
+  getErrorMessage,
+  mapBackendFieldErrors,
+} from "@utils/mapBackendFieldErrors";
+
+const VALORES_INICIALES: CrearTorneoForm = {
+  nombre: "",
+  descripcion: "",
+  formato: "liga_simple",
+  sistemaPuntuacion: "futbol_clasico",
+  fechaInicio: "",
+  participantesPorGrupo: 4,
+  cantidadGrupos: null,
+  cantidadParticipantes: 4,
+  lineaDeCorte: null,
+  idaYVuelta: false,
+};
 
 export const useCrearTorneo = () => {
-  const {
-    register,
-    handleSubmit,
-    watch,
-    setValue,
-    formState: { errors, isSubmitting },
-  } = useForm<CrearTorneoForm>({
-    resolver: zodResolver(crearTorneoSchema),
-    defaultValues: {
-      formato: "liga_simple",
-      sistemaPuntuacion: "futbol_clasico",
-      cantidadParticipantes: 4,
-      cantidadGrupos: null,
-      participantesPorGrupo: 4,
-      lineaCorte: 2,
-      idaYVuelta: false,
+  const navigate = useNavigate();
+  const crearTorneoMutation = useCrearTorneoMutation();
+  const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
+
+  const form = useForm({
+    defaultValues: VALORES_INICIALES,
+    validators: {
+      onSubmit: crearTorneoSchema,
+    },
+    onSubmit: async ({ value }) => {
+      setErrorGeneral(null);
+
+      const esGrupos = value.formato === "grupos_eliminatorias";
+      const esLiguilla = value.formato === "liguilla_eliminacion";
+      const esFormatoMixto = esGrupos || esLiguilla;
+
+      const payload: CrearTorneoDTO = {
+        nombre: value.nombre.trim(),
+        descripcion: value.descripcion?.trim() || null,
+        formato: value.formato,
+        sistemaPuntuacion: value.sistemaPuntuacion,
+        cantidadParticipantes: Number(value.cantidadParticipantes),
+        fechaInicio: value.fechaInicio?.trim() ? value.fechaInicio : null,
+        lineaDeCorte: esFormatoMixto ? Number(value.lineaDeCorte) : null,
+        idaYVuelta: esFormatoMixto ? Boolean(value.idaYVuelta) : false,
+        cantidadGrupos: esGrupos ? Number(value.cantidadGrupos) : null,
+      };
+
+      try {
+        const nuevoTorneo = await crearTorneoMutation.mutateAsync(payload);
+        navigate(`/torneos/${nuevoTorneo.id}/editar`);
+      } catch (err) {
+        const msgCampoNoMapeado = mapBackendFieldErrors(err, form);
+        setErrorGeneral(
+          msgCampoNoMapeado ??
+            getErrorMessage(
+              err,
+              "Ocurrió un error inesperado al crear el torneo.",
+            ),
+        );
+      }
     },
   });
 
-  const navigate = useNavigate();
-  const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
+  // Suscripción reactiva a los valores actuales del formulario
+  const values = useSelector(form.store, (state) => state.values);
 
-  const formato = watch("formato");
-  const cantidadGrupos = watch("cantidadGrupos") || 0;
-  const participantesPorGrupo = watch("participantesPorGrupo") || 0;
-  const lineaCorte = watch("lineaCorte") || 0;
-  const cantidadParticipantes = watch("cantidadParticipantes") || 0;
-  const idaYVuelta = watch("idaYVuelta") || false;
+  const formato = values.formato;
+  const cantidadGrupos = values.cantidadGrupos ?? 0;
+  const participantesPorGrupo = values.participantesPorGrupo ?? 0;
+  const lineaDeCorte = values.lineaDeCorte ?? 0;
+  const cantidadParticipantes = values.cantidadParticipantes ?? 0;
+  const idaYVuelta = Boolean(values.idaYVuelta);
 
   const esGruposEliminatorias = formato === "grupos_eliminatorias";
   const esLiguilla = formato === "liguilla_eliminacion";
   const esEliminacionPura =
     formato === "eliminacion_simple" || formato === "eliminacion_doble";
 
-  // Limpiar y sincronizar parámetros al cambiar de formato
-  useEffect(() => {
-    setValue("idaYVuelta", false);
+  // Sincroniza campos dependientes cuando cambia el formato
+  const handleFormatoChange = (nuevoFormato: FormatoTorneo) => {
+    form.setFieldValue("formato", nuevoFormato);
+    form.setFieldValue("idaYVuelta", false);
 
-    if (formato === "eliminacion_simple" || formato === "eliminacion_doble") {
-      setValue("sistemaPuntuacion", "ganada_perdida");
+    if (
+      nuevoFormato === "eliminacion_simple" ||
+      nuevoFormato === "eliminacion_doble"
+    ) {
+      form.setFieldValue("sistemaPuntuacion", "ganada_perdida");
     }
 
-    if (formato === "grupos_eliminatorias") {
-      setValue("lineaCorte", 2);
-    } else if (formato === "liguilla_eliminacion") {
-      setValue(
-        "lineaCorte",
-        Math.min(4, Math.max(2, cantidadParticipantes - 1)),
-      );
+    if (nuevoFormato === "grupos_eliminatorias") {
+      const grupos = values.cantidadGrupos ?? 2;
+      const porGrupo = values.participantesPorGrupo ?? 4;
+      form.setFieldValue("cantidadGrupos", grupos);
+      form.setFieldValue("participantesPorGrupo", porGrupo);
+      form.setFieldValue("cantidadParticipantes", grupos * porGrupo);
+      form.setFieldValue("lineaDeCorte", 2);
+    } else if (nuevoFormato === "liguilla_eliminacion") {
+      form.setFieldValue("cantidadGrupos", null);
+      const total = Math.max(4, values.cantidadParticipantes || 8);
+      form.setFieldValue("cantidadParticipantes", total);
+      form.setFieldValue("lineaDeCorte", Math.min(4, total));
     } else {
-      setValue("lineaCorte", null);
+      form.setFieldValue("cantidadGrupos", null);
+      form.setFieldValue("lineaDeCorte", null);
     }
-  }, [formato, setValue]);
+  };
 
-  // Sincronización automática de participantes en formato grupos
-  useEffect(() => {
-    if (esGruposEliminatorias && cantidadGrupos && participantesPorGrupo) {
-      setValue("cantidadParticipantes", cantidadGrupos * participantesPorGrupo);
+  // Actualiza cantidadGrupos y recalcula el total de participantes
+  const handleGruposChange = (grupos: number | null) => {
+    form.setFieldValue("cantidadGrupos", grupos);
+    if (grupos && participantesPorGrupo >= 2) {
+      form.setFieldValue(
+        "cantidadParticipantes",
+        grupos * participantesPorGrupo,
+      );
     }
-  }, [esGruposEliminatorias, cantidadGrupos, participantesPorGrupo, setValue]);
+  };
 
-  //Sincronizar y recortar lineaCorte si excede el tamaño del grupo en Grupos + Eliminatorias
-  useEffect(() => {
-    if (esGruposEliminatorias && participantesPorGrupo > 1) {
-      if (lineaCorte >= participantesPorGrupo) {
-        setValue("lineaCorte", participantesPorGrupo - 1, {
-          shouldValidate: true,
-        });
+  // Actualiza participantesPorGrupo, recalcula el total y ajusta lineaDeCorte si quedó mayor
+  const handlePorGrupoChange = (porGrupo: number | null) => {
+    form.setFieldValue("participantesPorGrupo", porGrupo);
+    if (cantidadGrupos > 0 && porGrupo && porGrupo >= 2) {
+      form.setFieldValue("cantidadParticipantes", cantidadGrupos * porGrupo);
+      if (lineaDeCorte > porGrupo) {
+        form.setFieldValue("lineaDeCorte", porGrupo);
       }
     }
-  }, [esGruposEliminatorias, participantesPorGrupo, lineaCorte, setValue]);
+  };
 
-  //Sincronizar y recortar lineaCorte si excede el total en Liguilla
-  useEffect(() => {
-    if (esLiguilla && cantidadParticipantes > 1) {
-      if (lineaCorte >= cantidadParticipantes) {
-        setValue("lineaCorte", cantidadParticipantes - 1, {
-          shouldValidate: true,
-        });
-      }
+  // Actualiza cantidadParticipantes y recorta lineaDeCorte en liguilla si excede el total
+  const handleParticipantesChange = (total: number) => {
+    form.setFieldValue("cantidadParticipantes", total);
+    if (esLiguilla && total >= 2 && lineaDeCorte > total) {
+      form.setFieldValue("lineaDeCorte", total);
     }
-  }, [esLiguilla, cantidadParticipantes, lineaCorte, setValue]);
+  };
 
-  // Cálculos dinámicos del resumen
+  const handleSistemaPuntuacionChange = (sistema: SistemaPuntuacion) => {
+    form.setFieldValue("sistemaPuntuacion", sistema);
+  };
+
+  // Cálculos reactivos para el panel informativo "Dinámica del Torneo"
   const resumen = useMemo(() => {
     const totalClasificados = esGruposEliminatorias
-      ? cantidadGrupos * lineaCorte
+      ? cantidadGrupos * lineaDeCorte
       : esLiguilla
-        ? lineaCorte
+        ? lineaDeCorte
         : cantidadParticipantes;
 
     const infoLlave =
@@ -111,6 +171,7 @@ export const useCrearTorneo = () => {
       esGruposEliminatorias &&
       participantesPorGrupo % 2 !== 0 &&
       participantesPorGrupo > 0;
+
     const tieneByesEliminacionPura =
       esEliminacionPura &&
       cantidadParticipantes > 0 &&
@@ -128,55 +189,32 @@ export const useCrearTorneo = () => {
     esLiguilla,
     esEliminacionPura,
     cantidadGrupos,
-    lineaCorte,
+    lineaDeCorte,
     participantesPorGrupo,
     cantidadParticipantes,
   ]);
 
-  const onSubmit = async (data: CrearTorneoForm) => {
-    try {
-      setErrorGeneral(null);
-      const esFormatoMixto = esGruposEliminatorias || esLiguilla;
-
-      const payload: CrearTorneoDTO = {
-        nombre: data.nombre.trim(),
-        descripcion: data.descripcion?.trim() || null,
-        formato: data.formato,
-        sistemaPuntuacion: data.sistemaPuntuacion,
-        cantidadParticipantes: Number(data.cantidadParticipantes),
-        fechaInicio: data.fechaInicio || null,
-        lineaDeCorte: esFormatoMixto ? Number(data.lineaCorte) : null,
-        idaYVuelta: esFormatoMixto ? Boolean(data.idaYVuelta) : false,
-        cantidadGrupos: esGruposEliminatorias
-          ? Number(data.cantidadGrupos)
-          : null,
-      };
-
-      const nuevoTorneo = await crearTorneo(payload);
-      navigate(`/torneos/${nuevoTorneo.id}/editar`);
-    } catch (err: unknown) {
-      console.error("Error al crear el torneo:", err);
-      setErrorGeneral(
-        (err as { response?: { data?: { error?: { mensaje?: string } } } })
-          ?.response?.data?.error?.mensaje ||
-          "Ocurrió un error al crear el torneo.",
-      );
-    }
+  const volverAMisTorneos = () => {
+    navigate("/torneos");
   };
 
   return {
-    register,
-    onSubmit: handleSubmit(onSubmit),
-    errors,
-    isSubmitting,
+    form,
+    isSubmitting: crearTorneoMutation.isPending,
     esGruposEliminatorias,
     esLiguilla,
     formato,
     cantidadGrupos,
     participantesPorGrupo,
-    lineaCorte,
+    lineaDeCorte,
     idaYVuelta,
     resumen,
     errorGeneral,
+    handleFormatoChange,
+    handleGruposChange,
+    handlePorGrupoChange,
+    handleParticipantesChange,
+    handleSistemaPuntuacionChange,
+    volverAMisTorneos,
   };
 };

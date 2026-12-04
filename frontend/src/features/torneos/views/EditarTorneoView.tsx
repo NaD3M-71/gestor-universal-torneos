@@ -9,34 +9,34 @@ const confirmButtonStyles: Record<ConfirmVariant, string> = {
 
 export const EditarTorneoView: React.FC = () => {
   const {
+    torneoId,
     torneo,
     equipos,
     loading,
     error,
-    nombreEquipo,
-    setNombreEquipo,
-    integrantesInput,
-    setIntegrantesInput,
     cupoAlcanzado,
     esGrupos,
     cantidadGrupos,
     asignacionesGrupos,
+    hayCambiosSinGuardar,
+    isGuardandoGrupos,
+    isSorteandoGrupos,
     handleCambioGrupoLocal,
     handleGuardarGrupos,
     handleSortearGrupos,
-    handleAgregarEquipo,
     handleEliminarEquipo,
     handleIniciarTorneo,
     handleCancelarTorneo,
     modalConfig,
     cerrarModal,
     isProcessingModal,
-    navigate,
+    volverAMisTorneos,
+    InscripcionEquiposForm,
   } = useEditarTorneo();
 
   if (loading) {
     return (
-      <div className="flex justify-center items-center h-screen text-gray-500">
+      <div className="flex h-screen items-center justify-center text-sm text-grafito/70">
         Cargando configuración del torneo...
       </div>
     );
@@ -44,11 +44,14 @@ export const EditarTorneoView: React.FC = () => {
 
   if (!torneo) {
     return (
-      <div className="container mx-auto p-6 max-w-4xl text-center">
-        <p className="text-red-500">Torneo no encontrado o inaccesible.</p>
+      <div className="container mx-auto max-w-4xl p-6 text-center text-grafito">
+        <p className="text-sm font-medium text-peligro">
+          Torneo no encontrado o inaccesible.
+        </p>
         <button
-          onClick={() => navigate("/torneos")}
-          className="mt-4 text-blue-600 underline"
+          type="button"
+          onClick={volverAMisTorneos}
+          className="mt-4 text-sm font-semibold text-azulAcero underline"
         >
           Volver a Mis Torneos
         </button>
@@ -56,42 +59,73 @@ export const EditarTorneoView: React.FC = () => {
     );
   }
 
+  const conteosGruposActuales = Array.from(
+    { length: cantidadGrupos },
+    (_, i) => {
+      const gNum = i + 1;
+      const cantidad = equipos.filter(
+        (eq) => asignacionesGrupos[eq.id] === gNum,
+      ).length;
+      return { gNum, cantidad };
+    },
+  );
+
+  const gruposConImpar = conteosGruposActuales.filter(
+    (g) => g.cantidad > 0 && g.cantidad % 2 !== 0,
+  );
+  const faseConCorte = torneo.fases?.find(
+    (f) => f.lineaDeCorte !== null && f.lineaDeCorte !== undefined,
+  );
+  const cortePorGrupo = faseConCorte?.lineaDeCorte ?? 0;
+
+  const gruposInsuficientesParaCorte =
+    cortePorGrupo > 0
+      ? conteosGruposActuales.filter(
+          (g) => g.cantidad > 0 && g.cantidad < cortePorGrupo,
+        )
+      : [];
+
   return (
-    <div className="container mx-auto p-6 max-w-5xl">
+    <div className="container mx-auto max-w-5xl p-6 text-neutroClaro">
       {/* Cabecera */}
-      <div className="flex justify-between items-center mb-6">
+      <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <button
-            onClick={() => navigate("/torneos")}
-            className="text-sm text-gray-500 hover:text-gray-800 mb-2 flex items-center gap-1"
+            type="button"
+            onClick={volverAMisTorneos}
+            className="mb-2 flex items-center gap-1 text-sm text-neutroClaro/80 transition-colors hover:text-neutroClaro"
           >
             ← Volver a Mis Torneos
           </button>
-          <h1 className="text-3xl font-bold text-gray-900">{torneo.nombre}</h1>
-          <p className="text-sm text-gray-500 mt-1">
+          <h1 className="text-3xl font-bold text-neutroClaro">
+            {torneo.nombre}
+          </h1>
+          <p className="mt-1 text-sm text-neutroClaro/80">
             Formato:{" "}
-            <span className="font-semibold capitalize">
-              {torneo.formato.replace("_", " ")}
+            <span className="font-semibold capitalize text-neutroClaro">
+              {torneo.formato.replaceAll("_", " ")}
             </span>{" "}
             | Participantes inscriptos:{" "}
-            <span className="font-bold text-blue-600">
+            <span className="font-bold text-azulAcero">
               {equipos.length} / {torneo.cantidadParticipantes}
             </span>
             {esGrupos && ` | Grupos: ${cantidadGrupos}`}
           </p>
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button
+            type="button"
             onClick={handleCancelarTorneo}
-            className="px-4 py-2 bg-red-50 hover:bg-red-100 text-red-700 text-sm font-medium rounded-lg transition-colors"
+            className="rounded-lg border border-peligro/30 bg-peligro/10 px-4 py-2 text-sm font-semibold text-peligro transition-colors hover:bg-peligro/15"
           >
             Cancelar Torneo
           </button>
           <button
+            type="button"
             onClick={handleIniciarTorneo}
             disabled={equipos.length < 2}
-            className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white text-sm font-medium rounded-lg shadow transition-colors disabled:opacity-50"
+            className="rounded-lg bg-verdeVictoria px-4 py-2 text-sm font-semibold text-neutroClaro shadow transition-opacity hover:opacity-95 disabled:opacity-50"
             title={
               equipos.length < 2
                 ? "Se necesitan al menos 2 equipos para iniciar"
@@ -104,130 +138,127 @@ export const EditarTorneoView: React.FC = () => {
       </div>
 
       {error && (
-        <div className="mb-6 p-4 bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg">
+        <div className="mb-6 rounded-lg border border-peligro/30 bg-peligro/10 p-4 text-sm text-peligro">
           {error}
         </div>
       )}
 
-      {/* SECCIÓN ESPECIAL DE GRUPOS (Si el torneo usa grupos) */}
       {/* SECCIÓN DE GESTIÓN DE GRUPOS */}
       {esGrupos && equipos.length > 0 && (
-        <div className="mb-6 bg-blue-50 border border-blue-200 p-5 rounded-xl">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-3">
+        <div className="mb-6 rounded-xl border bg-neutroClaro text-grafito border-grafito/15 p-5">
+          <div className="mb-3 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
             <div>
-              <h2 className="text-md font-bold text-blue-900">
+              <h2 className="text-base font-bold text-azulAcero">
                 Distribución por Grupos
               </h2>
-              <p className="text-xs text-blue-700 mt-0.5">
+              <p className="mt-0.5 text-xs text-grafito/80">
                 Asegurate de repartir equitativamente los equipos. Ningún grupo
                 debe quedar vacío.
               </p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <button
-                onClick={handleSortearGrupos}
-                className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium rounded-lg shadow transition-colors"
+                type="button"
+                onClick={() => void handleSortearGrupos()}
+                disabled={isSorteandoGrupos}
+                className="rounded-lg bg-azulAcero px-3 py-1.5 text-xs font-semibold text-neutroClaro shadow transition-opacity hover:opacity-95 disabled:opacity-50"
                 title="Reparte automáticamente los equipos de forma equitativa"
               >
-                🎲 Sortear Grupos al Azar
+                {isSorteandoGrupos
+                  ? "Sorteando..."
+                  : "🎲 Sortear Grupos al Azar"}
               </button>
               <button
-                onClick={handleGuardarGrupos}
-                className="px-3 py-1.5 bg-white border border-blue-300 hover:bg-blue-100 text-blue-800 text-xs font-medium rounded-lg transition-colors"
+                type="button"
+                onClick={() => void handleGuardarGrupos()}
+                disabled={isGuardandoGrupos}
+                className="rounded-lg border border-azulAcero/35 bg-neutroClaro px-3 py-1.5 text-xs font-semibold text-azulAcero transition-colors hover:bg-azulAcero/5 disabled:opacity-50"
               >
-                💾 Guardar Asignaciones
+                {isGuardandoGrupos ? "Guardando..." : "💾 Guardar Asignaciones"}
               </button>
             </div>
           </div>
 
-          {/* Resumen en tiempo real de cuántos equipos hay por grupo */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-3 border-t border-blue-200/60">
-            {Array.from({ length: cantidadGrupos }, (_, i) => i + 1).map(
-              (gNum) => {
-                const cantEquiposEnGrupo = equipos.filter(
-                  (eq) => asignacionesGrupos[eq.id] === gNum,
-                ).length;
-                const estaVacio = cantEquiposEnGrupo === 0;
+          <div className="grid grid-cols-2 gap-2 border-t border-grafito/15 pt-3 sm:grid-cols-4">
+            {conteosGruposActuales.map(({ gNum, cantidad }) => {
+              const estaVacio = cantidad === 0;
 
-                return (
-                  <div
-                    key={gNum}
-                    className={`p-2.5 rounded-lg border text-xs ${
-                      estaVacio
-                        ? "bg-amber-50 border-amber-300 text-amber-800"
-                        : "bg-white border-blue-200 text-blue-900"
-                    }`}
-                  >
-                    <span className="font-bold">Grupo {gNum}:</span>{" "}
-                    {cantEquiposEnGrupo} equipos
-                    {estaVacio && (
-                      <span className="block text-[10px] text-amber-600 mt-0.5">
-                        ⚠️ Vacío
-                      </span>
-                    )}
-                  </div>
-                );
-              },
-            )}
+              return (
+                <div
+                  key={gNum}
+                  className={`rounded-lg border p-2.5 text-xs ${
+                    estaVacio
+                      ? "border-alerta/60 bg-alerta/20 text-grafito"
+                      : "border-grafito/15 bg-white text-grafito"
+                  }`}
+                >
+                  <span className="font-bold">Grupo {gNum}:</span> {cantidad}{" "}
+                  {cantidad === 1 ? "equipo" : "equipos"}
+                  {estaVacio && (
+                    <span className="mt-0.5 block text-[10px] font-semibold text-grafito/80">
+                      ⚠️ Vacío
+                    </span>
+                  )}
+                </div>
+              );
+            })}
           </div>
+
+          {/* Avisos contextuales de clasificación, fecha libre/bye y cambios pendientes */}
+          {(hayCambiosSinGuardar ||
+            gruposConImpar.length > 0 ||
+            gruposInsuficientesParaCorte.length > 0) && (
+            <div className="mt-3 space-y-1.5 rounded-lg border border-alerta/50 bg-alerta/15 p-3 text-xs text-grafito">
+              {hayCambiosSinGuardar && (
+                <p>
+                  💾 <strong>Cambios sin guardar:</strong> Recordá pulsar{" "}
+                  <strong>Guardar Asignaciones</strong> para persistir la
+                  distribución actual.
+                </p>
+              )}
+              {gruposConImpar.length > 0 && (
+                <p>
+                  ℹ️ <strong>Fecha libre / Bye en grupo:</strong>{" "}
+                  {gruposConImpar
+                    .map((g) => `Grupo ${g.gNum} (${g.cantidad} equipos)`)
+                    .join(", ")}{" "}
+                  tiene cantidad impar, por lo que tendrá 1 equipo libre por
+                  jornada.
+                </p>
+              )}
+              {gruposInsuficientesParaCorte.length > 0 && (
+                <p>
+                  ⚠️ <strong>Clasificación:</strong> El torneo prevé clasificar{" "}
+                  <strong>{cortePorGrupo}</strong> por grupo, pero{" "}
+                  {gruposInsuficientesParaCorte
+                    .map((g) => `Grupo ${g.gNum}`)
+                    .join(", ")}{" "}
+                  tiene menos equipos asignados que el corte configurado.
+                </p>
+              )}
+            </div>
+          )}
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
         {/* Formulario de Inscripción de Equipos */}
-        <div className="bg-white p-6 rounded-xl shadow border border-gray-100 md:col-span-1 h-fit">
-          <h2 className="text-lg font-bold text-gray-900 mb-4">
-            Inscribir Equipo
-          </h2>
-
-          <form onSubmit={handleAgregarEquipo} className="space-y-4">
-            <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">
-                Nombre del Equipo *
-              </label>
-              <input
-                type="text"
-                value={nombreEquipo}
-                onChange={(e) => setNombreEquipo(e.target.value)}
-                disabled={cupoAlcanzado}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:bg-gray-100"
-                placeholder="Ej: Los Picapiedras"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">
-                Integrantes (separados por coma)
-              </label>
-              <textarea
-                value={integrantesInput}
-                onChange={(e) => setIntegrantesInput(e.target.value)}
-                disabled={cupoAlcanzado}
-                rows={3}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:bg-gray-100"
-                placeholder="Juan Pérez, Carlos Gómez..."
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={cupoAlcanzado || !nombreEquipo.trim()}
-              className="w-full py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm rounded-lg shadow transition-colors disabled:opacity-50"
-            >
-              {cupoAlcanzado ? "Cupo Completo" : "Agregar Equipo"}
-            </button>
-          </form>
+        <div className="md:col-span-1">
+          <InscripcionEquiposForm
+            torneoId={torneoId}
+            cupoAlcanzado={cupoAlcanzado}
+          />
         </div>
 
         {/* Listado de Equipos Inscriptos con Selector de Grupo */}
-        <div className="bg-white p-6 rounded-xl shadow border border-gray-100 md:col-span-2">
-          <h2 className="text-lg font-bold text-gray-900 mb-4">
+        <div className="rounded-xl border border-grafito/15 bg-neutroClaro p-6 shadow-sm md:col-span-2">
+          <h2 className="mb-4 text-lg font-bold text-grafito">
             Equipos Inscriptos ({equipos.length})
           </h2>
 
           {equipos.length === 0 ? (
-            <div className="text-center py-12 border-2 border-dashed border-gray-200 rounded-lg">
-              <p className="text-gray-400 text-sm">
+            <div className="rounded-lg border-2 border-dashed border-grafito/20 py-12 text-center">
+              <p className="text-sm text-grafito/60">
                 No hay equipos inscriptos todavía.
               </p>
             </div>
@@ -236,29 +267,28 @@ export const EditarTorneoView: React.FC = () => {
               {equipos.map((eq, index) => (
                 <div
                   key={eq.id}
-                  className="flex flex-col sm:flex-row justify-between items-start sm:items-center p-4 bg-gray-50 rounded-lg border border-gray-200/60 gap-3"
+                  className="flex flex-col items-start justify-between gap-3 rounded-lg border border-grafito/15 bg-grafito/3 p-4 sm:flex-row sm:items-center"
                 >
                   <div className="flex-1">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-gray-400">
+                      <span className="text-xs font-bold text-grafito/50">
                         #{index + 1}
                       </span>
-                      <h3 className="font-semibold text-gray-900">
+                      <h3 className="font-semibold text-grafito">
                         {eq.nombre}
                       </h3>
                     </div>
                     {eq.integrantes && eq.integrantes.length > 0 && (
-                      <p className="text-xs text-gray-500 mt-1">
+                      <p className="mt-1 text-xs text-grafito/70">
                         Integrantes:{" "}
                         {eq.integrantes.map((i) => i.nombre).join(", ")}
                       </p>
                     )}
                   </div>
 
-                  {/* Selector de Grupo si el torneo usa grupos */}
                   {esGrupos && (
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-medium text-gray-600">
+                      <span className="text-xs font-medium text-grafito/75">
                         Grupo:
                       </span>
                       <select
@@ -269,7 +299,7 @@ export const EditarTorneoView: React.FC = () => {
                             e.target.value ? Number(e.target.value) : null,
                           )
                         }
-                        className="px-2.5 py-1 bg-white border border-gray-300 rounded-md text-xs font-semibold text-gray-800 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                        className="rounded-md border border-grafito/25 bg-white px-2.5 py-1 text-xs font-semibold text-grafito focus:border-azulAcero focus:outline-none focus:ring-2 focus:ring-azulAcero/30"
                       >
                         <option value="">Sin grupo</option>
                         {Array.from(
@@ -285,8 +315,9 @@ export const EditarTorneoView: React.FC = () => {
                   )}
 
                   <button
+                    type="button"
                     onClick={() => handleEliminarEquipo(eq.id)}
-                    className="text-red-500 hover:text-red-700 text-xs font-medium px-2 py-1 rounded hover:bg-red-50 transition-colors"
+                    className="rounded px-2 py-1 text-xs font-semibold text-peligro transition-colors hover:bg-peligro/10"
                   >
                     Eliminar
                   </button>
@@ -315,7 +346,7 @@ export const EditarTorneoView: React.FC = () => {
                 type="button"
                 onClick={cerrarModal}
                 disabled={isProcessingModal}
-                className="rounded-lg border border-grafito/20 bg-white px-4 py-2 text-sm font-medium text-grafito transition-colors hover:bg-gray-100 disabled:opacity-50"
+                className="rounded-lg border border-grafito/20 bg-white px-4 py-2 text-sm font-medium text-grafito transition-colors hover:bg-grafito/5 disabled:opacity-50"
               >
                 Cancelar
               </button>

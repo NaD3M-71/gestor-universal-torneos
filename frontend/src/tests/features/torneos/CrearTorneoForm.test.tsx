@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { BrowserRouter } from "react-router-dom";
@@ -6,10 +7,19 @@ import { CrearTorneoView } from "@features/torneos/views/CrearTorneoView";
 import * as torneoService from "@features/torneos/service/torneoService";
 
 const renderComponent = () => {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false },
+      mutations: { retry: false },
+    },
+  });
+
   return render(
-    <BrowserRouter>
-      <CrearTorneoView />
-    </BrowserRouter>,
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter>
+        <CrearTorneoView />
+      </BrowserRouter>
+    </QueryClientProvider>,
   );
 };
 
@@ -45,7 +55,7 @@ describe("CrearTorneoView (Formulario)", () => {
     await user.selectOptions(formatoSelect, "grupos_eliminatorias");
 
     // Seleccionar 4 Grupos
-    const gruposSelect = screen.getByDisplayValue(/seleccionar\.\.\./i);
+    const gruposSelect = screen.getByLabelText(/grupos \(potencia de 2\)/i);
     await user.selectOptions(gruposSelect, "4");
 
     // Ingresar 5 equipos por grupo (buscamos por su placeholder)
@@ -104,7 +114,7 @@ describe("CrearTorneoView (Formulario)", () => {
     await user.selectOptions(formatoSelect, "grupos_eliminatorias");
 
     // 16 grupos
-    const gruposSelect = screen.getByDisplayValue(/seleccionar\.\.\./i);
+    const gruposSelect = screen.getByLabelText(/grupos \(potencia de 2\)/i);
     await user.selectOptions(gruposSelect, "16");
 
     // 10 equipos por grupo = 160 (supera 128)
@@ -165,16 +175,15 @@ describe("CrearTorneoView (Formulario)", () => {
 
     await user.click(screen.getByRole("button", { name: /crear torneo/i }));
 
-    expect(crearTorneoSpy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        nombre: "Copa Verano",
-        formato: "liguilla_eliminacion",
-        cantidadParticipantes: 12,
-        cantidadGrupos: null,
-        lineaDeCorte: 4,
-        idaYVuelta: true,
-      }),
-    );
+    expect(crearTorneoSpy).toHaveBeenCalledTimes(1);
+    expect(crearTorneoSpy.mock.calls[0]?.[0]).toMatchObject({
+      nombre: "Copa Verano",
+      formato: "liguilla_eliminacion",
+      cantidadParticipantes: 12,
+      cantidadGrupos: null,
+      lineaDeCorte: 4,
+      idaYVuelta: true,
+    });
   });
 
   it("envía lineaDeCorte en null e idaYVuelta en false para formatos simples", async () => {
@@ -201,14 +210,13 @@ describe("CrearTorneoView (Formulario)", () => {
 
     await user.click(screen.getByRole("button", { name: /crear torneo/i }));
 
-    expect(crearTorneoSpy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        nombre: "Liga Apertura",
-        formato: "liga_doble",
-        cantidadGrupos: null,
-        lineaDeCorte: null,
-        idaYVuelta: false,
-      }),
-    );
+    expect(crearTorneoSpy).toHaveBeenCalledTimes(1);
+    expect(crearTorneoSpy.mock.calls[0]?.[0]).toMatchObject({
+      nombre: "Liga Apertura",
+      formato: "liga_doble",
+      cantidadGrupos: null,
+      lineaDeCorte: null,
+      idaYVuelta: false,
+    });
   });
 });
