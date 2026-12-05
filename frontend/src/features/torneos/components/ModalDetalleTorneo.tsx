@@ -1,81 +1,95 @@
 import React from "react";
-import type { Torneo } from "../types/torneo.types";
+import type { EstadoTorneo, Torneo } from "../types/torneo.types";
 
 interface ModalDetalleTorneoProps {
   torneo: Torneo;
   onClose: () => void;
 }
 
+const headerByEstado: Record<
+  EstadoTorneo,
+  { bg: string; text: string; title: string }
+> = {
+  borrador: {
+    bg: "bg-alerta",
+    text: "text-grafito",
+    title: "📋 Detalle del Torneo (Borrador)",
+  },
+  en_curso: {
+    bg: "bg-verdeVictoria",
+    text: "text-neutroClaro",
+    title: "⚡ Torneo en Curso",
+  },
+  finalizado: {
+    bg: "bg-azulAcero",
+    text: "text-neutroClaro",
+    title: "🏆 Torneo Finalizado",
+  },
+  cancelado: {
+    bg: "bg-peligro",
+    text: "text-neutroClaro",
+    title: "🚫 Torneo Cancelado",
+  },
+};
+
 export const ModalDetalleTorneo: React.FC<ModalDetalleTorneoProps> = ({
   torneo,
   onClose,
 }) => {
-  const esBorrador = torneo.estado === "borrador";
-  const esEnCurso = torneo.estado === "en_curso";
-  const esFinalizado = torneo.estado === "finalizado";
-  const esCancelado = torneo.estado === "cancelado";
-
   // Configuración de colores y títulos según el estado del torneo
-  const getHeaderConfig = () => {
-    if (esBorrador)
-      return { bg: "bg-amber-600", title: "📋 Detalle del Torneo (Borrador)" };
-    if (esEnCurso) return { bg: "bg-green-600", title: "⚡ Torneo en Curso" };
-    if (esFinalizado)
-      return { bg: "bg-blue-600", title: "🏆 Torneo Finalizado" };
-    return { bg: "bg-red-600", title: "🚫 Torneo Cancelado" };
-  };
-
-  const header = getHeaderConfig();
+  const header = headerByEstado[torneo.estado];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full overflow-hidden transform transition-all my-8">
-        {/* Cabecera del Modal */}
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-grafito/60 p-4 backdrop-blur-xs"
+    >
+      <div className="my-8 w-full max-w-2xl overflow-hidden rounded-xl border border-grafito/15 bg-neutroClaro text-grafito shadow-2xl">
         <div
-          className={`px-6 py-4 flex justify-between items-center text-white ${header.bg}`}
+          className={`flex items-center justify-between px-6 py-4 ${header.bg} ${header.text}`}
         >
           <h3 className="text-lg font-bold">{header.title}</h3>
           <button
+            type="button"
             onClick={onClose}
-            className="text-white hover:text-gray-200 text-xl font-bold px-2 rounded-lg transition-colors"
+            aria-label="Cerrar modal"
+            className="rounded-lg px-2 py-1 text-lg font-bold transition hover:opacity-80"
           >
             ✕
           </button>
         </div>
 
-        {/* Cuerpo del Modal */}
-        <div className="p-6 space-y-6 max-h-[80vh] overflow-y-auto">
+        <div className="max-h-[80vh] space-y-6 overflow-y-auto p-6">
           <div>
-            <h4 className="text-2xl font-bold text-gray-900">
-              {torneo.nombre}
-            </h4>
-            <p className="text-sm text-gray-500 mt-1">
-              {torneo.descripcion || "Sin descripción proporcionada."}
+            <h4 className="text-2xl font-bold text-grafito">{torneo.nombre}</h4>
+            <p className="mt-1 text-sm text-grafito/75">
+              {torneo.descripcion || "Sin descripción."}
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-4 bg-gray-50 p-4 rounded-lg border border-gray-100 text-sm">
+          <div className="grid grid-cols-1 gap-4 rounded-lg border border-grafito/15 bg-grafito/3 p-4 text-sm sm:grid-cols-2">
             <div>
-              <span className="block text-gray-500">Formato:</span>
-              <span className="font-semibold capitalize text-gray-800">
-                {torneo.formato.replace("_", " ")}
+              <span className="block text-grafito/65">Formato:</span>
+              <span className="font-semibold capitalize text-grafito">
+                {torneo.formato.replaceAll("_", " ")}
               </span>
             </div>
             <div>
-              <span className="block text-gray-500">Puntuación:</span>
-              <span className="font-semibold capitalize text-gray-800">
-                {torneo.sistemaPuntuacion.replace("_", " ")}
+              <span className="block text-grafito/65">Puntuación:</span>
+              <span className="font-semibold capitalize text-grafito">
+                {torneo.sistemaPuntuacion.replaceAll("_", " ")}
               </span>
             </div>
             <div>
-              <span className="block text-gray-500">Participantes:</span>
-              <span className="font-semibold text-gray-800">
+              <span className="block text-grafito/65">Participantes:</span>
+              <span className="font-semibold text-grafito">
                 {torneo.cantidadParticipantes} equipos
               </span>
             </div>
             <div>
-              <span className="block text-gray-500">Fecha de Inicio:</span>
-              <span className="font-semibold text-gray-800">
+              <span className="block text-grafito/65">Fecha de Inicio:</span>
+              <span className="font-semibold text-grafito">
                 {torneo.fechaInicio
                   ? new Date(torneo.fechaInicio).toLocaleDateString()
                   : "No definida"}
@@ -83,24 +97,30 @@ export const ModalDetalleTorneo: React.FC<ModalDetalleTorneoProps> = ({
             </div>
           </div>
 
-          {/* Mensaje informativo si está en Borrador */}
-          {esBorrador && (
-            <div className="bg-amber-50 border border-amber-200 p-4 rounded-lg text-amber-900 text-xs">
-              ⚠️ <strong>Borrador activo:</strong> Las fases se encuentran
-              inicializadas en estado pendiente. Puedes hacer clic en{" "}
-              <strong>"Configurar"</strong> desde la tabla principal para
-              inscribir a los equipos y configurar los grupos antes de dar
-              inicio oficial al torneo.
+          {torneo.estado === "en_curso" && (
+            <div className="rounded-lg border border-verdeVictoria/30 bg-verdeVictoria/10 p-4 text-xs text-grafito">
+              ⚡ <strong>Competencia en marcha:</strong> La configuración y los
+              equipos ya están bloqueados. Usá <strong>"Administrar"</strong>{" "}
+              desde la tabla para cargar resultados, ver posiciones y avanzar de
+              fase.
             </div>
           )}
 
-          {/* Sección específica si está Finalizado */}
-          {esFinalizado && (
-            <div className="bg-blue-50 border border-blue-200 p-4 rounded-lg">
-              <h5 className="font-bold text-blue-900 mb-1 text-sm">
-                Podium / Campeón
+          {torneo.estado === "borrador" && (
+            <div className="rounded-lg border border-alerta/40 bg-alerta/15 p-4 text-xs text-grafito">
+              ⚠️ <strong>Borrador activo:</strong> Las fases están creadas en
+              estado pendiente. Usá <strong>"Configurar"</strong> desde la tabla
+              para inscribir equipos y asignar grupos antes de iniciar el
+              torneo.
+            </div>
+          )}
+
+          {torneo.estado === "finalizado" && (
+            <div className="rounded-lg border border-azulAcero/30 bg-azulAcero/10 p-4">
+              <h5 className="mb-1 text-sm font-bold text-grafito">
+                Podio / Campeón
               </h5>
-              <p className="text-blue-800 text-sm">
+              <p className="text-sm text-grafito/85">
                 🥇 Campeón:{" "}
                 <span className="font-bold">
                   {torneo.campeon?.nombre ?? "Definido"}
@@ -109,25 +129,23 @@ export const ModalDetalleTorneo: React.FC<ModalDetalleTorneoProps> = ({
             </div>
           )}
 
-          {/* Sección específica si está Cancelado */}
-          {esCancelado && (
-            <div className="bg-red-50 border border-red-200 p-4 rounded-lg">
-              <h5 className="font-bold text-red-900 mb-1 text-sm">
+          {torneo.estado === "cancelado" && (
+            <div className="rounded-lg border border-peligro/30 bg-peligro/10 p-4">
+              <h5 className="mb-1 text-sm font-bold text-peligro">
                 Estado de Cancelación
               </h5>
-              <p className="text-red-700 text-xs">
-                Este torneo fue dado de baja durante su transcurso o antes de
-                completarse.
+              <p className="text-xs text-grafito/80">
+                Este torneo fue cancelado y no continuará disputándose.
               </p>
             </div>
           )}
         </div>
 
-        {/* Pie del Modal */}
-        <div className="bg-gray-50 px-6 py-3 flex justify-end">
+        <div className="flex justify-end border-t border-grafito/10 bg-grafito/3 px-6 py-3">
           <button
+            type="button"
             onClick={onClose}
-            className="bg-gray-200 hover:bg-gray-300 text-gray-800 font-medium px-4 py-2 rounded-lg transition-colors text-sm"
+            className="rounded-lg border border-grafito/20 bg-neutroClaro px-4 py-2 text-sm font-medium text-grafito transition hover:bg-grafito/5"
           >
             Cerrar
           </button>

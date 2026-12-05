@@ -57,13 +57,13 @@ axiosClient.interceptors.response.use(
     const status = normalizedError.status;
     const requestUrl = error.config?.url ?? "";
 
-    // En login, registro o consulta inicial de sesión (/auth/yo), un 401 es un
+    // En login, registro o consulta inicial de sesión (/auth/me), un 401 es un
     // resultado esperado del flujo (credenciales inválidas o sin sesión activa),
     // no una sesión que "acaba de expirar" a mitad del uso.
     const isAuthEndpoint =
       requestUrl.includes("/auth/login") ||
       requestUrl.includes("/auth/registro") ||
-      requestUrl.includes("/auth/yo");
+      requestUrl.includes("/auth/me");
 
     if (status === 401 && !isAuthEndpoint) {
       onSessionExpired?.();

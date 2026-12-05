@@ -11,7 +11,7 @@ Este módulo gestiona el inicio de sesión, registro, cierre de sesión y valida
 
 ## Estructura del módulo
 - `types/auth.types.ts`: tipos públicos (`UsuarioPublico`, `CredencialesLogin`, `DatosRegistro`, etc.).
-- `services/auth.service.ts` (o `api/auth.service.ts`): endpoints de autenticación (`/auth/login`, `/auth/registro`, `/auth/logout`, `/auth/yo`).
+- `services/auth.service.ts` (o `api/auth.service.ts`): endpoints de autenticación (`/auth/login`, `/auth/registro`, `/auth/logout`, `/auth/me`).
 - `stores/useAuthStore.ts`: store de Zustand para el estado de autenticación.
 - `hooks/useAuthQueries.ts`: queries y mutaciones de TanStack Query.
 - `hooks/useAuthForms.ts`: hooks de formulario con `@tanstack/react-form`.
