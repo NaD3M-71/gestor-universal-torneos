@@ -1,19 +1,19 @@
-import { useEffect, useMemo, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useMemo, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import {
-  obtenerTorneo,
-  iniciarTorneo,
-  cancelarTorneo,
-} from "../service/torneoService";
+  useAsignarGruposMutation,
+  useEliminarEquipoMutation,
+  useEquiposQuery,
+  useSortearGruposMutation,
+} from "@features/equipos/hooks/useEquipoQueries";
+import { InscripcionEquiposForm } from "@features/equipos/components/InscripcionEquiposForm";
+import type { Equipo } from "@features/equipos/types/equipo.types";
 import {
-  obtenerEquipos,
-  crearEquipo,
-  eliminarEquipo,
-  asignarGrupos,
-  sortearGrupos,
-} from "../../equipos/service/equipoService";
-import type { Torneo } from "../types/torneo.types";
-import type { Equipo } from "../../equipos/types/equipo.types";
+  useCancelarTorneoMutation,
+  useIniciarTorneoMutation,
+  useTorneoDetalleQuery,
+} from "./useTorneoQueries";
+import { getErrorMessage } from "@utils/mapBackendFieldErrors";
 
 export type ConfirmVariant = "primary" | "danger" | "warning";
 
@@ -26,32 +26,14 @@ interface ModalConfirmConfig {
   onConfirm: () => Promise<void>;
 }
 
-/**
- * Función auxiliar para extraer mensajes de error detallados del backend de Giuliano.
- * Si el servidor envía un array de `detalles` por campo, los combina; de lo contrario, usa el mensaje general.
- */
-const formatearErrorBackend = (
-  err: unknown,
-  mensajePorDefecto: string,
-): string => {
-  const errorObj = (
-    err as {
-      response?: {
-        data?: {
-          error?: {
-            mensaje?: string;
-            detalles?: Array<{ campo: string; mensaje: string }>;
-          };
-        };
-      };
-    }
-  )?.response?.data?.error;
-
-  if (errorObj?.detalles && errorObj.detalles.length > 0) {
-    return errorObj.detalles.map((d) => d.mensaje).join(" ");
+const construirMapaGrupos = (
+  equipos: Equipo[],
+): Record<number, number | null> => {
+  const mapa: Record<number, number | null> = {};
+  for (const eq of equipos) {
+    mapa[eq.id] = eq.grupo;
   }
-
-  return errorObj?.mensaje || mensajePorDefecto;
+  return mapa;
 };
 
 export const useEditarTorneo = () => {
@@ -59,14 +41,32 @@ export const useEditarTorneo = () => {
   const navigate = useNavigate();
   const torneoId = Number(id);
 
-  // Estados principales de la vista
-  const [torneo, setTorneo] = useState<Torneo | null>(null);
-  const [equipos, setEquipos] = useState<Equipo[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
+  // Queries de lectura con TanStack Query (sin useEffect manual)
+  const {
+    data: torneo,
+    isLoading: isLoadingTorneo,
+    isError: isErrorTorneo,
+  } = useTorneoDetalleQuery(torneoId);
 
-  // Estados para notificaciones
-  const [isProcessingModal, setIsProcessingModal] = useState<boolean>(false);
+  const {
+    data: equipos = [],
+    isLoading: isLoadingEquipos,
+    isError: isErrorEquipos,
+  } = useEquiposQuery(torneoId);
+
+  // Mutaciones del dominio de equipos y ciclo de vida del torneo
+  const eliminarEquipoMutation = useEliminarEquipoMutation(torneoId);
+  const asignarGruposMutation = useAsignarGruposMutation(torneoId);
+  const sortearGruposMutation = useSortearGruposMutation(torneoId);
+  const iniciarTorneoMutation = useIniciarTorneoMutation(torneoId);
+  const cancelarTorneoMutation = useCancelarTorneoMutation(torneoId);
+
+  // Estado local de UI: errores de validación/acción, grupos en edición y modal de confirmación
+  const [errorLocal, setErrorLocal] = useState<string | null>(null);
+  const [asignacionesGrupos, setAsignacionesGrupos] = useState<
+    Record<number, number | null>
+  >({});
+
   const [modalConfig, setModalConfig] = useState<ModalConfirmConfig>({
     isOpen: false,
     title: "",
@@ -76,249 +76,171 @@ export const useEditarTorneo = () => {
     onConfirm: async () => {},
   });
 
+  // Firma estable para evitar re-sincronizaciones innecesarias en useEffect
+  const firmaEquipos = useMemo(
+    () => equipos.map((eq) => `${eq.id}:${eq.grupo ?? ""}`).join("|"),
+    [equipos],
+  );
+  const claveSincronizacion = `${torneoId}:${firmaEquipos}`;
+  const [ultimaClaveSincronizada, setUltimaClaveSincronizada] =
+    useState<string>(claveSincronizacion);
+
+  if (ultimaClaveSincronizada !== claveSincronizacion) {
+    setUltimaClaveSincronizada(claveSincronizacion);
+    setAsignacionesGrupos(construirMapaGrupos(equipos));
+  }
+
+  const loading = isLoadingTorneo || isLoadingEquipos;
+  const error =
+    errorLocal ||
+    (isErrorTorneo || isErrorEquipos
+      ? "No se pudo cargar la información del torneo."
+      : null);
+
+  const isProcessingModal =
+    eliminarEquipoMutation.isPending ||
+    iniciarTorneoMutation.isPending ||
+    cancelarTorneoMutation.isPending;
+
   const cerrarModal = () => {
     if (isProcessingModal) return;
     setModalConfig((prev) => ({ ...prev, isOpen: false }));
   };
 
-  // Estado local para los grupos asignados: { [equipoId]: número de grupo }
-  const [asignacionesGrupos, setAsignacionesGrupos] = useState<
-    Record<number, number | null>
-  >({});
-
-  // Campos locales para el formulario de alta rápida de equipo
-  const [nombreEquipo, setNombreEquipo] = useState<string>("");
-  const [integrantesInput, setIntegrantesInput] = useState<string>("");
-
-  // Carga inicial de datos al montar la vista (compatible al 100% con React Compiler)
-  useEffect(() => {
-    if (!torneoId) return;
-
-    let activo = true;
-
-    const inicializar = async () => {
-      try {
-        setLoading(true);
-        const [torneoData, equiposData] = await Promise.all([
-          obtenerTorneo(torneoId),
-          obtenerEquipos(torneoId),
-        ]);
-
-        if (!activo) return;
-
-        setTorneo(torneoData);
-        setEquipos(equiposData);
-
-        // Mapear los grupos iniciales de los equipos al estado local
-        const gruposIniciales: Record<number, number | null> = {};
-        equiposData.forEach((eq) => {
-          gruposIniciales[eq.id] = eq.grupo;
-        });
-        setAsignacionesGrupos(gruposIniciales);
-        setError(null);
-      } catch (err) {
-        if (!activo) return;
-        console.error(err);
-        setError("No se pudo cargar la información del torneo.");
-      } finally {
-        if (activo) setLoading(false);
-      }
-    };
-
-    void inicializar();
-
-    return () => {
-      activo = false;
-    };
-  }, [torneoId]);
-
-  // Inscribir un nuevo equipo (actualización optimista local sin pantalla en blanco)
-  const handleAgregarEquipo = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!nombreEquipo.trim()) return;
-
-    try {
-      setError(null);
-      const integrantesArray = integrantesInput
-        .split(",")
-        .map((i) => i.trim())
-        .filter((i) => i.length > 0);
-
-      const nuevoEquipo = await crearEquipo(torneoId, {
-        nombre: nombreEquipo.trim(),
-        integrantes: integrantesArray.length > 0 ? integrantesArray : undefined,
-      });
-
-      // Agregamos el equipo al estado local de forma fluida
-      setEquipos((prev) => [...prev, nuevoEquipo]);
-
-      if (esGrupos) {
-        setAsignacionesGrupos((prev) => ({
-          ...prev,
-          [nuevoEquipo.id]: null,
-        }));
-      }
-
-      setNombreEquipo("");
-      setIntegrantesInput("");
-    } catch (err: unknown) {
-      const mensaje = formatearErrorBackend(
-        err,
-        "Error al inscribir el equipo.",
-      );
-      setError(mensaje);
-    }
-  };
-
-  // Eliminar un equipo existente (actualización optimista local)
-  const handleEliminarEquipo = async (equipoId: number) => {
-    setModalConfig({
-      isOpen: true,
-      title: "Eliminar equipo",
-      message: `¿Estás seguro de que querés quitar al equipo del torneo? Esta acción no se puede deshacer.`,
-      confirmText: "Sí, eliminar",
-      variant: "danger",
-      onConfirm: async () => {
-        try {
-          setError(null);
-          await eliminarEquipo(torneoId, equipoId);
-
-          setEquipos((prev) => prev.filter((eq) => eq.id !== equipoId));
-
-          setAsignacionesGrupos((prev) => {
-            const copy = { ...prev };
-            delete copy[equipoId];
-            return copy;
-          });
-        } catch (err: unknown) {
-          const mensaje = formatearErrorBackend(
-            err,
-            "No se pudo eliminar el equipo.",
-          );
-          setError(mensaje);
-        } finally {
-          setIsProcessingModal(false);
-          setModalConfig((prev) => ({ ...prev, isOpen: false }));
-        }
-      },
-    });
-  };
-
-  // Manejar el cambio de grupo en el selector local de cada equipo
-  const handleCambioGrupoLocal = (equipoId: number, grupo: number | null) => {
-    setAsignacionesGrupos((prev) => ({
-      ...prev,
-      [equipoId]: grupo,
-    }));
-  };
-
-  // Propiedades calculadas útiles
   const cupoAlcanzado = torneo
     ? equipos.length >= torneo.cantidadParticipantes
     : false;
   const esGrupos = torneo?.formato === "grupos_eliminatorias";
   const cantidadGrupos = torneo?.cantidadGrupos ?? 0;
 
-  // Conteo de equipos por grupo para validar balance
+  // Conteo de equipos por grupo para validar balance antes de guardar o iniciar
   const conteoPorGrupo = useMemo(() => {
     const conteo: Record<number, number> = {};
     for (let i = 1; i <= cantidadGrupos; i++) {
       conteo[i] = 0;
     }
-    Object.values(asignacionesGrupos).forEach((g) => {
-      if (g !== null && conteo[g] !== undefined) {
-        conteo[g]++;
+    for (const grupo of Object.values(asignacionesGrupos)) {
+      if (grupo !== null && conteo[grupo] !== undefined) {
+        conteo[grupo]++;
       }
-    });
+    }
     return conteo;
   }, [asignacionesGrupos, cantidadGrupos]);
 
-  // Validación estricta previa a guardar o iniciar en torneos con grupos
+  const hayCambiosSinGuardar = useMemo(() => {
+    if (!esGrupos) return false;
+    const persistidos = construirMapaGrupos(equipos);
+    return equipos.some(
+      (eq) =>
+        (asignacionesGrupos[eq.id] ?? null) !== (persistidos[eq.id] ?? null),
+    );
+  }, [esGrupos, equipos, asignacionesGrupos]);
+
   const validarDistribucionGrupos = (): boolean => {
-    const equiposSinAsignar = equipos.some(
+    const hayEquiposSinGrupo = equipos.some(
       (eq) =>
         asignacionesGrupos[eq.id] === null ||
         asignacionesGrupos[eq.id] === undefined,
     );
-    if (equiposSinAsignar) {
-      setError(
+
+    if (hayEquiposSinGrupo) {
+      setErrorLocal(
         "Hay equipos sin grupo asignado. Todos deben pertenecer a un grupo.",
       );
       return false;
     }
 
     const cantidades = Object.values(conteoPorGrupo);
-    const maxCant = Math.max(...cantidades);
-    const minCant = Math.min(...cantidades);
+    if (cantidades.length > 0) {
+      const maxCant = Math.max(...cantidades);
+      const minCant = Math.min(...cantidades);
 
-    if (maxCant - minCant > 1) {
-      setError(
-        `Los grupos están desbalanceados. Para mantener la equidad del torneo, todos los grupos deben tener la misma cantidad de equipos (o una diferencia máxima de 1). Usá "Sortear Grupos al Azar" si preferís que el sistema lo calcule automáticamente.`,
-      );
-      return false;
+      if (maxCant - minCant > 1) {
+        setErrorLocal(
+          'Los grupos están desbalanceados. Todos los grupos deben tener la misma cantidad de equipos (o diferencia máxima de 1). Usá "Sortear Grupos al Azar" para distribuirlos automáticamente.',
+        );
+        return false;
+      }
     }
 
-    setError(null);
+    setErrorLocal(null);
     return true;
   };
 
-  // Guardar asignaciones manuales de grupos en el backend
+  const handleCambioGrupoLocal = (equipoId: number, grupo: number | null) => {
+    setErrorLocal(null);
+    setAsignacionesGrupos((prev) => ({
+      ...prev,
+      [equipoId]: grupo,
+    }));
+  };
+
   const handleGuardarGrupos = async () => {
     if (esGrupos && !validarDistribucionGrupos()) return;
+
     try {
-      setError(null);
-      const asignacionesPayload = Object.entries(asignacionesGrupos).map(
-        ([equipoId, grupo]) => ({
-          equipoId: Number(equipoId),
-          grupo: grupo !== undefined ? grupo : null,
-        }),
-      );
+      setErrorLocal(null);
+      const asignacionesPayload = equipos.map((eq) => ({
+        equipoId: eq.id,
+        grupo: asignacionesGrupos[eq.id] ?? null,
+      }));
 
-      const equiposActualizados = await asignarGrupos(
-        torneoId,
-        asignacionesPayload,
-      );
-
-      if (equiposActualizados && Array.isArray(equiposActualizados)) {
-        setEquipos(equiposActualizados);
+      const equiposActualizados =
+        await asignarGruposMutation.mutateAsync(asignacionesPayload);
+      if (Array.isArray(equiposActualizados)) {
+        setAsignacionesGrupos(construirMapaGrupos(equiposActualizados));
       }
-    } catch (err: unknown) {
-      const mensaje = formatearErrorBackend(
-        err,
-        "Error al guardar los grupos.",
-      );
-      setError(mensaje);
+    } catch (err) {
+      setErrorLocal(getErrorMessage(err, "Error al guardar los grupos."));
     }
   };
 
-  // Sortear grupos al azar automáticamente
   const handleSortearGrupos = async () => {
     try {
-      setError(null);
-      const equiposActualizados = await sortearGrupos(torneoId);
-      setEquipos(equiposActualizados);
-
-      const gruposNuevos: Record<number, number | null> = {};
-      equiposActualizados.forEach((eq: Equipo) => {
-        gruposNuevos[eq.id] = eq.grupo;
-      });
-      setAsignacionesGrupos(gruposNuevos);
-    } catch (err: unknown) {
-      const mensaje = formatearErrorBackend(
-        err,
-        "Error al sortear los grupos.",
-      );
-      setError(mensaje);
+      setErrorLocal(null);
+      const equiposActualizados = await sortearGruposMutation.mutateAsync();
+      if (Array.isArray(equiposActualizados)) {
+        setAsignacionesGrupos(construirMapaGrupos(equiposActualizados));
+      }
+    } catch (err) {
+      setErrorLocal(getErrorMessage(err, "Error al sortear los grupos."));
     }
   };
 
-  // Iniciar la competencia oficial (cambia el estado del torneo a "en_curso")
-  const handleIniciarTorneo = async () => {
+  const handleEliminarEquipo = (equipoId: number) => {
+    setModalConfig({
+      isOpen: true,
+      title: "Eliminar equipo",
+      message:
+        "¿Estás seguro de que querés quitar al equipo del torneo? Esta acción no se puede deshacer.",
+      confirmText: "Sí, eliminar",
+      variant: "danger",
+      onConfirm: async () => {
+        try {
+          setErrorLocal(null);
+          await eliminarEquipoMutation.mutateAsync(equipoId);
+        } catch (err) {
+          setErrorLocal(getErrorMessage(err, "No se pudo eliminar el equipo."));
+        } finally {
+          setModalConfig((prev) => ({ ...prev, isOpen: false }));
+        }
+      },
+    });
+  };
+
+  const handleIniciarTorneo = () => {
     if (esGrupos && !validarDistribucionGrupos()) {
       return;
     }
 
-    const cupoMaximoConfigurado = torneo?.cantidadParticipantes || 0;
+    if (hayCambiosSinGuardar) {
+      setErrorLocal(
+        "Tenés cambios en la distribución de grupos sin guardar. Guardá las asignaciones antes de iniciar el torneo.",
+      );
+      return;
+    }
+
+    const cupoMaximoConfigurado = torneo?.cantidadParticipantes ?? 0;
     const inscriptosActuales = equipos.length;
     const hayDiferenciaCupo = inscriptosActuales < cupoMaximoConfigurado;
 
@@ -336,26 +258,19 @@ export const useEditarTorneo = () => {
       variant: hayDiferenciaCupo ? "warning" : "primary",
       onConfirm: async () => {
         try {
-          setIsProcessingModal(true);
-          setError(null);
-          await iniciarTorneo(torneoId);
+          setErrorLocal(null);
+          await iniciarTorneoMutation.mutateAsync();
           navigate("/torneos");
-        } catch (err: unknown) {
-          const mensajeErr = formatearErrorBackend(
-            err,
-            "Error al iniciar el torneo.",
-          );
-          setError(mensajeErr);
+        } catch (err) {
+          setErrorLocal(getErrorMessage(err, "Error al iniciar el torneo."));
         } finally {
-          setIsProcessingModal(false);
           setModalConfig((prev) => ({ ...prev, isOpen: false }));
         }
       },
     });
   };
 
-  // Cancelar/Eliminar el torneo en borrador
-  const handleCancelarTorneo = async () => {
+  const handleCancelarTorneo = () => {
     setModalConfig({
       isOpen: true,
       title: "Cancelar torneo",
@@ -365,47 +280,45 @@ export const useEditarTorneo = () => {
       variant: "danger",
       onConfirm: async () => {
         try {
-          setIsProcessingModal(true);
-          setError(null);
-          await cancelarTorneo(torneoId);
+          setErrorLocal(null);
+          await cancelarTorneoMutation.mutateAsync();
           navigate("/torneos");
-        } catch (err: unknown) {
-          const mensajeErr = formatearErrorBackend(
-            err,
-            "No se pudo cancelar el torneo.",
-          );
-          setError(mensajeErr);
+        } catch (err) {
+          setErrorLocal(getErrorMessage(err, "No se pudo cancelar el torneo."));
         } finally {
-          setIsProcessingModal(false);
           setModalConfig((prev) => ({ ...prev, isOpen: false }));
         }
       },
     });
   };
 
+  const volverAMisTorneos = () => {
+    navigate("/torneos");
+  };
+
   return {
+    torneoId,
     torneo,
     equipos,
     loading,
     error,
-    nombreEquipo,
-    setNombreEquipo,
-    integrantesInput,
-    setIntegrantesInput,
     cupoAlcanzado,
     esGrupos,
     cantidadGrupos,
     asignacionesGrupos,
+    hayCambiosSinGuardar,
+    isGuardandoGrupos: asignarGruposMutation.isPending,
+    isSorteandoGrupos: sortearGruposMutation.isPending,
     handleCambioGrupoLocal,
     handleGuardarGrupos,
     handleSortearGrupos,
-    handleAgregarEquipo,
     handleEliminarEquipo,
     handleIniciarTorneo,
     handleCancelarTorneo,
     modalConfig,
     cerrarModal,
     isProcessingModal,
-    navigate,
+    volverAMisTorneos,
+    InscripcionEquiposForm,
   };
 };

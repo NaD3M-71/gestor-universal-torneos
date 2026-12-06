@@ -1,33 +1,55 @@
 import { Link } from "react-router-dom";
+import { useAuthStore } from "@features/auth/stores/useAuthStore";
 
 export function HomeView() {
+  const usuario = useAuthStore((state) => state.usuario);
+
   return (
-    <div className="flex-1 flex flex-col items-center justify-center text-center px-6 py-16 bg-grafito text-white">
+    <section className="flex flex-1 flex-col items-center justify-center bg-grafito px-6 py-16 text-center text-neutroClaro">
       <div className="max-w-3xl space-y-6">
-        <h1 className="text-5xl md:text-6xl font-extrabold tracking-tight text-dorado drop-shadow-lg">
+        <h1 className="text-5xl font-extrabold tracking-tight text-dorado drop-shadow-lg md:text-6xl">
           Forja la Gloria de tus Torneos
         </h1>
-        <p className="text-lg md:text-xl text-gray-300 font-light leading-relaxed">
+        <p className="text-lg font-light leading-relaxed text-neutroClaro/80 md:text-xl">
           La plataforma definitiva para administrar competencias, gestionar
           equipos y llevar el registro de cada enfrentamiento con precisión
           legendaria.
         </p>
 
-        <div className="flex justify-center space-x-4 pt-4">
-          <Link
-            to="/registro"
-            className="bg-verdeVictoria hover:bg-teal-600 text-grafito font-bold px-8 py-3 rounded-xl shadow-lg transition-transform transform hover:-translate-y-0.5"
-          >
-            Comenzar Ahora
-          </Link>
-          <Link
-            to="/login"
-            className="border-2 border-azulAcero text-azulAcero hover:bg-azulAcero hover:text-white font-bold px-8 py-3 rounded-xl shadow-lg transition-colors"
-          >
-            Ya tengo una cuenta
-          </Link>
+        <div className="flex flex-col items-center justify-center gap-4 pt-4 sm:flex-row">
+          {usuario ? (
+            <>
+              <Link
+                to="/torneos"
+                className="rounded-xl bg-verdeVictoria px-8 py-3 font-bold text-grafito shadow-lg transition hover:-translate-y-0.5 hover:opacity-95"
+              >
+                Ir a Mis Torneos
+              </Link>
+              <Link
+                to="/torneos/nuevo"
+                className="rounded-xl border-2 border-azulAcero px-8 py-3 font-bold text-azulAcero shadow-lg transition hover:bg-azulAcero hover:text-neutroClaro"
+              >
+                Crear Torneo
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link
+                to="/registro"
+                className="rounded-xl bg-verdeVictoria px-8 py-3 font-bold text-grafito shadow-lg transition hover:-translate-y-0.5 hover:opacity-95"
+              >
+                Comenzar Ahora
+              </Link>
+              <Link
+                to="/login"
+                className="rounded-xl border-2 border-azulAcero px-8 py-3 font-bold text-azulAcero shadow-lg transition hover:bg-azulAcero hover:text-neutroClaro"
+              >
+                Ya tengo una cuenta
+              </Link>
+            </>
+          )}
         </div>
       </div>
-    </div>
+    </section>
   );
 }

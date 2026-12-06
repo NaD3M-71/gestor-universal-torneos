@@ -16,4 +16,12 @@ export interface CrearEquipoDTO {
   integrantes?: string[];
 }
 
-export type ActualizarEquipoDTO = Partial<CrearEquipoDTO>;
+export interface AsignacionGrupoPayload {
+  equipoId: number;
+  grupo: number | null;
+}
+
+export interface ActualizarEquipoDTO {
+  nombre?: string;
+  integrantes?: string[];
+}

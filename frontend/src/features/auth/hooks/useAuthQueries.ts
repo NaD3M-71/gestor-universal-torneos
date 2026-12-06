@@ -15,7 +15,7 @@ export const authQueryKeys = {
 };
 
 /**
- * Verifica la sesión actual contra `GET /api/auth/yo` y sincroniza el estado
+ * Verifica la sesión actual contra `GET /api/auth/me` y sincroniza el estado
  * con `useAuthStore`.
  */
 export function useCurrentUserQuery(options?: { enabled?: boolean }) {
@@ -26,7 +26,7 @@ export function useCurrentUserQuery(options?: { enabled?: boolean }) {
   return useQuery<UsuarioPublico>({
     queryKey: authQueryKeys.currentUser(),
     enabled: options?.enabled ?? true,
-    // No reintentar /auth/yo si el usuario no está autenticado (401)
+    // No reintentar /auth/me si el usuario no está autenticado (401)
     retry: false,
     staleTime: 1000 * 60 * 5,
     queryFn: async () => {

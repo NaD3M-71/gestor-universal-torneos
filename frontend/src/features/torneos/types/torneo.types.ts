@@ -7,6 +7,7 @@ export type FormatoTorneo =
   | "eliminacion_doble"
   | "liguilla_eliminacion"
   | "grupos_eliminatorias";
+
 export type SistemaPuntuacion =
   "ganada_perdida" | "futbol_clasico" | "sistema_alternativo";
 
