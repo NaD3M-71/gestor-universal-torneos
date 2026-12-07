@@ -1,0 +1,210 @@
+import type { SistemaPuntuacion } from "@features/torneos/types/torneo.types";
+import { useFormularioResultado } from "../hooks/useFormularioResultado";
+import type {
+  CargarResultadoDTO,
+  Enfrentamiento,
+} from "../types/enfrentamiento.types";
+import type { ModoCargaResultado } from "../validators/enfrentamiento.validator";
+
+export interface ModalCargarResultadoProps {
+  enfrentamiento: Enfrentamiento | null;
+  modo: ModoCargaResultado;
+  sistemaPuntuacion?: SistemaPuntuacion;
+  enviando?: boolean;
+  onCerrar: () => void;
+  onGuardar: (
+    enfrentamientoId: number,
+    payload: CargarResultadoDTO,
+  ) => Promise<void> | void;
+}
+
+export function ModalCargarResultado({
+  enfrentamiento,
+  modo,
+  sistemaPuntuacion,
+  enviando = false,
+  onCerrar,
+  onGuardar,
+}: ModalCargarResultadoProps) {
+  const {
+    form,
+    errores,
+    permiteEmpate,
+    setResultado,
+    setMarcadorA,
+    setMarcadorB,
+    setComentario,
+    handleSubmit,
+  } = useFormularioResultado({
+    enfrentamiento,
+    modo,
+    sistemaPuntuacion,
+    onGuardar,
+  });
+
+  if (!enfrentamiento) {
+    return null;
+  }
+
+  const nombreA =
+    enfrentamiento.equipoA?.nombre ??
+    `Equipo #${enfrentamiento.equipoAId ?? "-"}`;
+  const nombreB =
+    enfrentamiento.equipoB?.nombre ??
+    `Equipo #${enfrentamiento.equipoBId ?? "-"}`;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      role="dialog"
+      aria-modal="true"
+    >
+      <div className="w-full max-w-md rounded-xl border bg-white p-6 text-gray-900 shadow-xl">
+        <div className="mb-4 flex items-start justify-between gap-2">
+          <div>
+            <h3 className="text-lg font-bold">Cargar resultado</h3>
+            <p className="text-sm text-gray-600">
+              {nombreA} vs {nombreB}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onCerrar}
+            disabled={enviando}
+            className="rounded px-2 py-1 text-sm text-gray-500 hover:bg-gray-100"
+          >
+            ✕
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {modo !== "ida_serie" && (
+            <div className="space-y-2">
+              <label className="block text-sm font-medium">
+                {modo === "eliminacion"
+                  ? "Equipo que avanza"
+                  : "Resultado del partido"}
+              </label>
+              <div className="flex flex-col gap-2">
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="radio"
+                    name="resultado"
+                    value="equipoA"
+                    checked={form.resultado === "equipoA"}
+                    onChange={() => setResultado("equipoA")}
+                  />
+                  <span>Gana {nombreA}</span>
+                </label>
+
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="radio"
+                    name="resultado"
+                    value="equipoB"
+                    checked={form.resultado === "equipoB"}
+                    onChange={() => setResultado("equipoB")}
+                  />
+                  <span>Gana {nombreB}</span>
+                </label>
+
+                {permiteEmpate && (
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="radio"
+                      name="resultado"
+                      value="empate"
+                      checked={form.resultado === "empate"}
+                      onChange={() => setResultado("empate")}
+                    />
+                    <span>Empate</span>
+                  </label>
+                )}
+              </div>
+              {errores.resultado && (
+                <p className="text-xs text-red-600">{errores.resultado}</p>
+              )}
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-gray-700">
+                Marcador {nombreA}
+              </label>
+              <input
+                type="number"
+                min={0}
+                step={1}
+                value={form.marcadorA}
+                onChange={(e) => setMarcadorA(e.target.value)}
+                placeholder="Opcional"
+                className="mt-1 w-full rounded-lg border px-3 py-2 text-sm"
+              />
+              {errores.marcadorA && (
+                <p className="mt-1 text-xs text-red-600">{errores.marcadorA}</p>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-gray-700">
+                Marcador {nombreB}
+              </label>
+              <input
+                type="number"
+                min={0}
+                step={1}
+                value={form.marcadorB}
+                onChange={(e) => setMarcadorB(e.target.value)}
+                placeholder="Opcional"
+                className="mt-1 w-full rounded-lg border px-3 py-2 text-sm"
+              />
+              {errores.marcadorB && (
+                <p className="mt-1 text-xs text-red-600">{errores.marcadorB}</p>
+              )}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-gray-700">
+              Comentario (opcional)
+            </label>
+            <input
+              type="text"
+              maxLength={250}
+              value={form.comentario}
+              onChange={(e) => setComentario(e.target.value)}
+              placeholder="Ej: Definido por penales"
+              className="mt-1 w-full rounded-lg border px-3 py-2 text-sm"
+            />
+            {errores.comentario && (
+              <p className="mt-1 text-xs text-red-600">{errores.comentario}</p>
+            )}
+          </div>
+
+          {errores.general && (
+            <p className="text-xs text-red-600">{errores.general}</p>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={onCerrar}
+              disabled={enviando}
+              className="rounded-lg border px-4 py-2 text-sm hover:bg-gray-50"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={enviando}
+              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+            >
+              {enviando ? "Guardando..." : "Guardar resultado"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
