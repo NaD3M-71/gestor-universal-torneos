@@ -11,6 +11,7 @@ import {
   type ModoCargaResultado,
 } from "../validators/enfrentamiento.validator";
 
+// Parámetros que recibe el hook para gestionar un enfrentamiento en el modal
 export interface UseFormularioResultadoParams {
   enfrentamiento: Enfrentamiento | null;
   modo: ModoCargaResultado;
@@ -21,6 +22,7 @@ export interface UseFormularioResultadoParams {
   ) => Promise<void> | void;
 }
 
+// Estado inicial vacío cuando no hay enfrentamiento seleccionado
 const ESTADO_VACIO: FormularioResultadoInput = {
   resultado: "",
   marcadorA: "",
@@ -28,12 +30,15 @@ const ESTADO_VACIO: FormularioResultadoInput = {
   comentario: "",
 };
 
+// Reconstruye el estado inicial del formulario a partir de un enfrentamiento existente
+// (útil cuando el usuario edita un resultado ya cargado previamente).
 const estadoInicialDe = (
   enfrentamiento: Enfrentamiento,
   modo: ModoCargaResultado,
 ): FormularioResultadoInput => {
   let resultado: FormularioResultadoInput["resultado"] = "";
 
+  // En "ida_serie" el campo `resultado` siempre parte vacío porque el avance se define en la vuelta
   if (modo !== "ida_serie") {
     if (
       enfrentamiento.ganadorId !== null &&
@@ -50,6 +55,7 @@ const estadoInicialDe = (
       enfrentamiento.ganadorId === null &&
       (enfrentamiento.resultadoA !== null || enfrentamiento.resultadoB !== null)
     ) {
+      // Si es fase de puntos sin ganador y ya tiene marcador cargado, se interpreta como empate previo
       resultado = "empate";
     }
   }
@@ -68,17 +74,24 @@ const estadoInicialDe = (
   };
 };
 
+/**
+ * Hook que encapsula el estado, validación Zod y envío del formulario de
+ * carga/edición de resultados de un enfrentamiento.
+ */
 export function useFormularioResultado({
   enfrentamiento,
   modo,
   sistemaPuntuacion,
   onGuardar,
 }: UseFormularioResultadoParams) {
+  // Inicializa el formulario solo al montar (conviene pasar `key={enfrentamiento?.id}` al modal
+  // para reiniciar el estado al cambiar de partido) TO DO CHECK: revisar si conviene reiniciar al cambiar de partido o mantener el estado previo
   const [form, setForm] = useState<FormularioResultadoInput>(() =>
     enfrentamiento ? estadoInicialDe(enfrentamiento, modo) : ESTADO_VACIO,
   );
   const [errores, setErrores] = useState<Record<string, string>>({});
 
+  // Memoriza el contexto de validación según el partido activo, modo y sistema de puntuación
   const contexto = useMemo(() => {
     if (!enfrentamiento) {
       return null;
@@ -91,6 +104,7 @@ export function useFormularioResultado({
     };
   }, [enfrentamiento, modo, sistemaPuntuacion]);
 
+  // Solo se habilita la opción "Empate" en fases por puntos cuando el sistema lo admite
   const permiteEmpate =
     modo === "puntos" && sistemaPuntuacion !== "ganada_perdida";
 
@@ -110,6 +124,7 @@ export function useFormularioResultado({
     setForm((prev) => ({ ...prev, comentario }));
   };
 
+  // Valida el formulario con Zod; si es válido, limpia errores y delega el guardado a `onGuardar`
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!enfrentamiento || !contexto) {
@@ -120,6 +135,7 @@ export function useFormularioResultado({
     const parsed = schema.safeParse(form);
 
     if (!parsed.success) {
+      // Guarda solo el primer mensaje de error por campo para no saturar la UI
       const nuevosErrores: Record<string, string> = {};
       for (const issue of parsed.error.issues) {
         const campo = String(issue.path[0] ?? "general");

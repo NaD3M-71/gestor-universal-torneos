@@ -56,7 +56,8 @@ export interface CargarResultadoVariables {
 /**
  * Mutación para cargar o corregir el resultado de un enfrentamiento
  * (`PUT /api/torneos/:torneoId/enfrentamientos/:id/resultado`).
- * Invalida enfrentamientos, posiciones, bracket y empates del torneo.
+ * Al tener éxito, invalida enfrentamientos, fases (posiciones, bracket, empates)
+ * y detalle del torneo para mantener toda la pantalla sincronizada.
  */
 export function useCargarResultadoMutation(torneoId: number) {
   const queryClient = useQueryClient();
@@ -65,12 +66,15 @@ export function useCargarResultadoMutation(torneoId: number) {
     mutationFn: ({ enfrentamientoId, payload }) =>
       cargarResultadoEnfrentamiento(torneoId, enfrentamientoId, payload),
     onSuccess: () => {
+      // Refresca la lista de partidos del torneo
       void queryClient.invalidateQueries({
         queryKey: enfrentamientoQueryKeys.porTorneo(torneoId),
       });
+      // Refresca tablas de posiciones, brackets y empates de las fases
       void queryClient.invalidateQueries({
         queryKey: faseQueryKeys.porTorneo(torneoId),
       });
+      // Refresca el torneo por si cambió algún estado o campeón
       void queryClient.invalidateQueries({
         queryKey: torneoQueryKeys.detalle(torneoId),
       });

@@ -1,6 +1,10 @@
 import { useNavigate, useParams } from "react-router-dom";
 import { GestionTorneoView } from "./GestionTorneoView";
 
+/**
+ * Página contenedora de ruta: lee y valida el parámetro `id` de la URL
+ * antes de delegar la vista completa a `GestionTorneoView`.
+ */
 export function GestionTorneoPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();

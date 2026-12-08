@@ -18,6 +18,10 @@ export interface ModalCargarResultadoProps {
   ) => Promise<void> | void;
 }
 
+/**
+ * Modal que presenta el formulario para cargar o editar el resultado de un
+ * enfrentamiento, adaptando sus opciones según `modo` y `sistemaPuntuacion`.
+ */
 export function ModalCargarResultado({
   enfrentamiento,
   modo,
@@ -26,6 +30,7 @@ export function ModalCargarResultado({
   onCerrar,
   onGuardar,
 }: ModalCargarResultadoProps) {
+  // Delega estado del formulario, validación Zod y submit al hook `useFormularioResultado`
   const {
     form,
     errores,
@@ -46,6 +51,7 @@ export function ModalCargarResultado({
     return null;
   }
 
+  // Fallback legible con ID si el objeto `equipoA` o `equipoB` no viene poblado
   const nombreA =
     enfrentamiento.equipoA?.nombre ??
     `Equipo #${enfrentamiento.equipoAId ?? "-"}`;
@@ -60,6 +66,7 @@ export function ModalCargarResultado({
       aria-modal="true"
     >
       <div className="w-full max-w-md rounded-xl border bg-white p-6 text-gray-900 shadow-xl">
+        {/* Encabezado con título, cruce (`A vs B`) y botón de cierre */}
         <div className="mb-4 flex items-start justify-between gap-2">
           <div>
             <h3 className="text-lg font-bold">Cargar resultado</h3>
@@ -78,6 +85,7 @@ export function ModalCargarResultado({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {/* En "ida_serie" se oculta la selección de ganador/avance; en otros modos se muestra */}
           {modo !== "ida_serie" && (
             <div className="space-y-2">
               <label className="block text-sm font-medium">
@@ -108,6 +116,7 @@ export function ModalCargarResultado({
                   <span>Gana {nombreB}</span>
                 </label>
 
+                {/* La opción "Empate" solo aparece si `permiteEmpate` es verdadero */}
                 {permiteEmpate && (
                   <label className="flex items-center gap-2 text-sm">
                     <input
@@ -127,6 +136,7 @@ export function ModalCargarResultado({
             </div>
           )}
 
+          {/* Marcadores numéricos de ambos equipos */}
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-medium text-gray-700">
@@ -174,7 +184,7 @@ export function ModalCargarResultado({
               maxLength={250}
               value={form.comentario}
               onChange={(e) => setComentario(e.target.value)}
-              placeholder="Ej: Definido por penales"
+              placeholder="Ej: Definido por penales/alargue/etc."
               className="mt-1 w-full rounded-lg border px-3 py-2 text-sm"
             />
             {errores.comentario && (
@@ -186,6 +196,7 @@ export function ModalCargarResultado({
             <p className="text-xs text-red-600">{errores.general}</p>
           )}
 
+          {/* Acciones de cancelar o guardar */}
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"

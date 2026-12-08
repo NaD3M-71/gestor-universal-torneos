@@ -8,7 +8,7 @@ import type { EquipoEnfrentamiento } from "@features/enfrentamientos";
 export type TipoFase = "liga" | "grupos" | "eliminacion" | string;
 
 /**
- * Representa una etapa dentro de un torneo (por ejemplo: Fase 1 de grupos y
+ * Representa datos completos de una etapa dentro de un torneo (por ejemplo: Fase 1 de grupos y
  * Fase 2 de eliminación). `lineaDeCorte` indica cuántos clasifican por tabla/grupo,
  * e `idaYVuelta` define si las series eliminatorias se juegan a dos partidos.
  */

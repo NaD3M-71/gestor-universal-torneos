@@ -10,11 +10,16 @@ import { validarId } from "@utils/validarId";
 const basePath = (torneoId: number): string =>
   `/torneos/${validarId(torneoId, "ID de torneo")}/enfrentamientos`;
 
+/**
+ * Obtiene el listado de enfrentamientos de un torneo, aplicando filtros
+ * opcionales de `faseId` o `instancia` mediante query params.
+ */
 export const listarEnfrentamientos = async (
   torneoId: number,
   filtros: FiltrosEnfrentamientos = {},
 ): Promise<ListadoEnfrentamientos> => {
   const params: Record<string, string | number> = {};
+
   if (filtros.faseId !== undefined) {
     params.faseId = validarId(filtros.faseId, "ID de fase");
   }
@@ -29,6 +34,10 @@ export const listarEnfrentamientos = async (
   return data;
 };
 
+/**
+ * Envía el resultado (ganador, empate, marcadores o comentario) de un
+ * enfrentamiento y devuelve el partido actualizado desde el backend.
+ */
 export const cargarResultadoEnfrentamiento = async (
   torneoId: number,
   enfrentamientoId: number,

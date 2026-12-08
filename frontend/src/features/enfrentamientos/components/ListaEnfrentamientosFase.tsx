@@ -13,12 +13,17 @@ export interface ListaEnfrentamientosFaseProps {
   onSeleccionarPartido: (enfrentamiento: Enfrentamiento) => void;
 }
 
+/**
+ * Muestra los enfrentamientos de una fase agrupados por instancia/fecha,
+ * con controles para filtrar por instancia y por estado (todos, pendientes, jugados).
+ */
 export function ListaEnfrentamientosFase({
   enfrentamientos,
   puedeEditar = false,
   cargando = false,
   onSeleccionarPartido,
 }: ListaEnfrentamientosFaseProps) {
+  // estados de filtro, opciones del select y partidos ya filtrados y agrupados
   const {
     instanciaSeleccionada,
     setInstanciaSeleccionada,
@@ -47,6 +52,7 @@ export function ListaEnfrentamientosFase({
 
   return (
     <div className="space-y-4">
+      {/* Barra de filtros: selector de instancia (si hay más de una) y botones de estado */}
       <div className="flex flex-wrap items-center gap-2">
         {instanciasDisponibles.length > 1 && (
           <select
@@ -88,6 +94,7 @@ export function ListaEnfrentamientosFase({
         </div>
       </div>
 
+      {/* Si hay partidos en la fase, pero ninguno coincide con el filtro activo */}
       {totalFiltrados === 0 ? (
         <div className="rounded-lg border p-4 text-sm opacity-75">
           No hay enfrentamientos que coincidan con el filtro seleccionado.
@@ -96,6 +103,7 @@ export function ListaEnfrentamientosFase({
         <div className="space-y-6">
           {gruposPorInstancia.map(([clave, partidos]) => (
             <div key={clave} className="space-y-2">
+              {/* Encabezado de grupo/fecha/instancia */}
               <h4 className="text-sm font-semibold uppercase tracking-wide">
                 {formatearInstanciaEnfrentamiento(
                   partidos[0]?.instancia ?? null,
@@ -105,6 +113,8 @@ export function ListaEnfrentamientosFase({
               <div className="divide-y rounded-lg border">
                 {partidos.map((partido) => {
                   const jugado = esPartidoJugado(partido);
+
+                  // Requiere ambos IDs de equipo para habilitar la carga/edición de resultado
                   const equiposListos =
                     partido.equipoAId !== null && partido.equipoBId !== null;
                   const nombreA =
@@ -119,6 +129,7 @@ export function ListaEnfrentamientosFase({
                       key={partido.id}
                       className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
                     >
+                      {/* Equipos, marcador/vs, badge de estado y comentario opcional */}
                       <div className="flex flex-wrap items-center gap-2">
                         <span
                           className={
@@ -149,6 +160,7 @@ export function ListaEnfrentamientosFase({
                           {nombreB}
                         </span>
 
+                        {/* Badge de estado: distingue entre empate, jugado con ganador y pendiente */}
                         {jugado ? (
                           <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-medium text-emerald-700">
                             {partido.ganadorId === null ? "Empate" : "Jugado"}
@@ -166,6 +178,7 @@ export function ListaEnfrentamientosFase({
                         )}
                       </div>
 
+                      {/* Botón de acción para cargar o editar resultado, solo si el usuario puede editar y ambos equipos están definidos */}
                       {puedeEditar && equiposListos && (
                         <button
                           type="button"

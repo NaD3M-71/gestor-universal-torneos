@@ -10,10 +10,16 @@ export interface GestionTorneoViewProps {
   onVolver?: () => void;
 }
 
+/**
+ * Vista principal de gestión de un torneo: coordina selección de fase,
+ * visualización de posiciones/enfrentamientos o cuadro eliminatorio,
+ * cierre/desempates y modal de carga de resultados.
+ */
 export function GestionTorneoView({
   torneoId,
   onVolver,
 }: GestionTorneoViewProps) {
+  // Concentra consultas, mutaciones y estados de UI en el hook `useGestionTorneo`
   const {
     torneo,
     cargandoTorneo,
@@ -41,10 +47,12 @@ export function GestionTorneoView({
     handleCerrarFase,
   } = useGestionTorneo(torneoId);
 
+  // Estado inicial de carga del torneo
   if (cargandoTorneo) {
     return <div className="p-6 text-sm opacity-75">Cargando torneo...</div>;
   }
 
+  // Estado de error o torneo inexistente
   if (errorTorneo || !torneo) {
     return (
       <div className="space-y-3 p-6">
@@ -66,6 +74,7 @@ export function GestionTorneoView({
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-6">
+      {/* Encabezado del torneo con estado y botón para volver al listado */}
       <header className="flex flex-wrap items-center justify-between gap-4 border-b pb-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
@@ -90,6 +99,7 @@ export function GestionTorneoView({
         )}
       </header>
 
+      {/* Banner destacado cuando el torneo concluyó y tiene campeón asignado */}
       {torneo.estado === "finalizado" && torneo.campeon && (
         <div className="rounded-xl border border-emerald-500/50 bg-emerald-500/10 p-4">
           <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
@@ -99,6 +109,7 @@ export function GestionTorneoView({
         </div>
       )}
 
+      {/* Selector de pestañas/botones para cambiar entre las fases ordenadas del torneo */}
       {fasesOrdenadas.length > 0 && (
         <nav className="flex flex-wrap gap-2" aria-label="Fases del torneo">
           {fasesOrdenadas.map((fase) => {
@@ -122,6 +133,7 @@ export function GestionTorneoView({
         </nav>
       )}
 
+      {/* Contenido principal según el estado de la fase seleccionada y su modalidad */}
       {!faseActual ? (
         <div className="rounded-xl border p-6 text-sm opacity-75">
           Este torneo no tiene fases configuradas.
@@ -171,7 +183,8 @@ export function GestionTorneoView({
         </div>
       )}
 
-      {faseActual && (
+      {/* Panel de desempates y cierre de fase (solo cuando hay fase activa) */}
+      {faseActual && esFaseActiva && (
         <PanelDesempateYCierre
           esFaseActiva={esFaseActiva}
           esEliminacion={esEliminacion}
@@ -186,6 +199,7 @@ export function GestionTorneoView({
         />
       )}
 
+      {/* Modal compartido para cargar o editar resultados de partidos */}
       <ModalCargarResultado
         enfrentamiento={modalPartido?.enfrentamiento ?? null}
         modo={modalPartido?.modo ?? "puntos"}

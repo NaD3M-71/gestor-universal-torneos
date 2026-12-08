@@ -2,8 +2,13 @@ import { z } from "zod";
 import type { SistemaPuntuacion } from "@features/torneos";
 import type { CargarResultadoDTO } from "../types/enfrentamiento.types";
 
+// Modos de carga según el tipo de fase o partido:
+// - "puntos": liga o grupos (permite ganador o empate según el sistema de puntuación)
+// - "eliminacion": partido único o vuelta definitiva (exige ganador; no permite empate)
+// - "ida_serie": primer partido de una serie de ida y vuelta (solo carga marcador; el avance se define en la vuelta)
 export type ModoCargaResultado = "puntos" | "eliminacion" | "ida_serie";
 
+// Contexto necesario para aplicar las reglas de negocio adecuadas en la validación y el mapeo
 export interface ContextoValidacionResultado {
   modo: ModoCargaResultado;
   equipoAId: number;
@@ -11,6 +16,7 @@ export interface ContextoValidacionResultado {
   sistemaPuntuacion?: SistemaPuntuacion;
 }
 
+// Estado crudo del formulario controlado antes de validar o transformar a DTO
 export interface FormularioResultadoInput {
   resultado: "equipoA" | "equipoB" | "empate" | "";
   marcadorA: string;
@@ -18,6 +24,8 @@ export interface FormularioResultadoInput {
   comentario: string;
 }
 
+// Convierte un marcador ingresado como texto en entero >= 0, o `undefined` si está vacío.
+// Si tiene texto inválido (no entero o negativo), registra un error en Zod sobre el campo correspondiente
 const parsearMarcadorOpcional = (
   valor: string,
   campo: "marcadorA" | "marcadorB",
@@ -39,6 +47,10 @@ const parsearMarcadorOpcional = (
   return numero;
 };
 
+/**
+ * Construye el esquema Zod para validar la carga o edición de un resultado
+ * según el `modo` ("puntos", "eliminacion" o "ida_serie") y el `sistemaPuntuacion`.
+ */
 export const crearResultadoSchema = (contexto: ContextoValidacionResultado) =>
   z
     .object({
@@ -50,9 +62,11 @@ export const crearResultadoSchema = (contexto: ContextoValidacionResultado) =>
         .max(250, "El comentario no puede superar los 250 caracteres."),
     })
     .superRefine((datos, ctx) => {
+      // Valida formato numérico de ambos marcadores por separado
       const mA = parsearMarcadorOpcional(datos.marcadorA, "marcadorA", ctx);
       const mB = parsearMarcadorOpcional(datos.marcadorB, "marcadorB", ctx);
 
+      // Si se cargó solo uno de los dos marcadores, exige completar ambos o dejar ambos vacíos
       if ((mA === undefined) !== (mB === undefined)) {
         ctx.addIssue({
           code: "custom",
@@ -61,6 +75,8 @@ export const crearResultadoSchema = (contexto: ContextoValidacionResultado) =>
         });
       }
 
+      // En el partido de ida de una serie no se elige ganador/quien avanza todavía,
+      // pero sí es obligatorio ingresar el marcador de la ida
       if (contexto.modo === "ida_serie") {
         if (datos.resultado !== "") {
           ctx.addIssue({
@@ -80,6 +96,7 @@ export const crearResultadoSchema = (contexto: ContextoValidacionResultado) =>
         return;
       }
 
+      // Para modos "puntos" y "eliminacion", debe haber una opción seleccionada
       if (datos.resultado === "") {
         ctx.addIssue({
           code: "custom",
@@ -92,6 +109,7 @@ export const crearResultadoSchema = (contexto: ContextoValidacionResultado) =>
         return;
       }
 
+      // Valida restricciones sobre el empate según modo y sistema de puntuación
       if (datos.resultado === "empate") {
         if (contexto.modo === "eliminacion") {
           ctx.addIssue({
@@ -121,8 +139,10 @@ export const mapearFormularioAResultadoDTO = (
     datos.marcadorA.trim() === "" ? undefined : Number(datos.marcadorA.trim());
   const mB =
     datos.marcadorB.trim() === "" ? undefined : Number(datos.marcadorB.trim());
+
   const comentarioLimpio = datos.comentario.trim();
 
+  // Campos comunes opcionales: marcadores (si ambos están presentes) y comentario (si no está vacío)
   const base: CargarResultadoDTO = {
     ...(mA !== undefined && mB !== undefined
       ? { resultadoA: mA, resultadoB: mB }
@@ -130,14 +150,17 @@ export const mapearFormularioAResultadoDTO = (
     ...(comentarioLimpio !== "" ? { comentario: comentarioLimpio } : {}),
   };
 
+  // En ida de serie solo enviamos marcadores y comentario opcional
   if (contexto.modo === "ida_serie") {
     return base;
   }
 
+  // En tabla de puntos, si se eligió empate se envía `empate: true`
   if (datos.resultado === "empate") {
     return { ...base, empate: true };
   }
 
+  // En cualquier otro caso válido, se envía el `ganadorId` correspondiente al lado elegido
   const ganadorId =
     datos.resultado === "equipoA" ? contexto.equipoAId : contexto.equipoBId;
 

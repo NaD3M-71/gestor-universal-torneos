@@ -18,22 +18,32 @@ import type {
 import type { ModoCargaResultado } from "@features/enfrentamientos/validators/enfrentamiento.validator";
 import type { ResolverDesempateDTO } from "@features/fases/types/fase.types";
 
+/**
+ * Hook orquestador de la vista de gestión de un torneo: unifica datos del
+ * torneo, fase activa/seleccionada, consultas dependientes, estado del modal,
+ * detección de partidos pendientes y mutaciones de escritura.
+ */
 export function useGestionTorneo(torneoId: number) {
+  // Consulta principal del torneo
   const {
     data: torneo,
     isLoading: cargandoTorneo,
     error: errorTorneo,
   } = useTorneoDetalleQuery(torneoId);
 
+  // Ordena las fases por su campo `orden` (evitando mutar `torneo.fases` original)
   const fasesOrdenadas = useMemo(() => {
     const lista = torneo?.fases ?? [];
     return [...lista].sort((a, b) => a.orden - b.orden);
   }, [torneo?.fases]);
 
+  // ID elegido manualmente por el usuario al hacer clic en una pestaña de fase (`undefined` = selección automática)
   const [faseManualId, setFaseManualId] = useState<number | undefined>(
     undefined,
   );
 
+  // Determina qué fase debe mostrarse: prioriza la elegida manualmente si sigue existiendo;
+  // si no, busca la fase activa, luego la última cerrada y por último la primera configurada.
   const faseSeleccionadaId = useMemo(() => {
     if (fasesOrdenadas.length === 0) {
       return undefined;
@@ -51,11 +61,13 @@ export function useGestionTorneo(torneoId: number) {
     return (activa ?? cerradaReciente ?? fasesOrdenadas[0])?.id;
   }, [fasesOrdenadas, faseManualId]);
 
+  // Objeto `Fase` completo correspondiente a `faseSeleccionadaId`
   const faseActual = useMemo(
     () => fasesOrdenadas.find((f) => f.id === faseSeleccionadaId),
     [fasesOrdenadas, faseSeleccionadaId],
   );
 
+  // Banderas derivadas del estado del torneo y de la fase actual
   const esEliminacion = faseActual?.tipo === "eliminacion";
   const esFaseActiva =
     torneo?.estado === "en_curso" && faseActual?.estado === "activa";
@@ -66,30 +78,38 @@ export function useGestionTorneo(torneoId: number) {
     fasesOrdenadas.length > 0 &&
     fasesOrdenadas[fasesOrdenadas.length - 1]?.id === faseActual.id;
 
+  //QUERIES Y MUTACIONES DE ESCRITURA
+
+  // Consultas condicionales: solo se disparan cuando hay fase válida y aplica su modo
+  // Tabla de posiciones: solo en fases de puntos ("liga" / "grupos") que ya empezaron
   const posicionesQuery = usePosicionesFaseQuery(
     torneoId,
     faseActual?.id,
     Boolean(faseActual && faseYaEmpezo && !esEliminacion),
   );
 
+  // Cuadro eliminatorio: solo en fases de eliminación que ya empezaron
   const bracketQuery = useBracketFaseQuery(
     torneoId,
     faseActual?.id,
     Boolean(faseActual && faseYaEmpezo && esEliminacion),
   );
 
+  // Listado de enfrentamientos de la fase: solo en fases de puntos que ya empezaron
   const enfrentamientosQuery = useEnfrentamientosQuery(
     torneoId,
     faseActual?.id ? { faseId: faseActual.id } : {},
     Boolean(faseActual && faseYaEmpezo && !esEliminacion),
   );
 
+  // Empates pendientes: solo se consultan si la fase está activa y es de puntos
   const empatesQuery = useEmpatesFaseQuery(
     torneoId,
     faseActual?.id,
     Boolean(faseActual && esFaseActiva && !esEliminacion),
   );
 
+  // Mutaciones de escritura sobre el torneo y la fase actual
   const cargarResultadoMutation = useCargarResultadoMutation(torneoId);
   const resolverDesempateMutation = useResolverDesempateMutation(
     torneoId,
@@ -97,15 +117,18 @@ export function useGestionTorneo(torneoId: number) {
   );
   const cerrarFaseMutation = useCerrarFaseMutation(torneoId);
 
+  // ESTADO DEL MODAL DE CARGA DE RESULTADO:(`null` cuando está cerrado)
   const [modalPartido, setModalPartido] = useState<{
     enfrentamiento: Enfrentamiento;
     modo: ModoCargaResultado;
   } | null>(null);
 
+  // Calcula si quedan partidos sin resolver en una fase activa para bloquear/habilitar el cierre
   const hayPartidosPendientes = useMemo(() => {
     if (!esFaseActiva) {
       return false;
     }
+    // Fases de puntos: un partido está pendiente si no tiene `ganadorId` ni marcador completo
     if (!esEliminacion) {
       const partidos = enfrentamientosQuery.data?.enfrentamientos ?? [];
       return partidos.some(
@@ -116,6 +139,7 @@ export function useGestionTorneo(torneoId: number) {
           ),
       );
     }
+    // Fases de eliminación: depende de si el bracket es a partido único o ida y vuelta
     const bracket = bracketQuery.data;
     if (!bracket) {
       return false;
@@ -125,6 +149,7 @@ export function useGestionTorneo(torneoId: number) {
         r.partidos.some((p) => !p.esBye && p.ganadorId === null),
       );
     }
+    // En ida y vuelta, si hay partido de vuelta (`vuelta !== null`) y aún no hay `ganadorId` de serie, está pendiente
     return bracket.rondas.some((r) =>
       r.cruces.some((c) => c.vuelta !== null && c.ganadorId === null),
     );
@@ -135,6 +160,7 @@ export function useGestionTorneo(torneoId: number) {
     bracketQuery.data,
   ]);
 
+  // HANDLERS DE ACCIONES DEL USUARIO: abrir/cerrar modal, guardar resultado, resolver desempate, cerrar fase
   const abrirModalResultado = (
     enfrentamiento: Enfrentamiento,
     modo: ModoCargaResultado,
@@ -146,6 +172,7 @@ export function useGestionTorneo(torneoId: number) {
     setModalPartido(null);
   };
 
+  // Guarda el resultado y cierra el modal solo cuando la mutación termina sin error
   const handleGuardarResultado = async (
     enfrentamientoId: number,
     payload: CargarResultadoDTO,
@@ -154,10 +181,12 @@ export function useGestionTorneo(torneoId: number) {
     setModalPartido(null);
   };
 
+  // Envía el orden manual de desempate para la fase actual
   const handleResolverDesempate = async (payload: ResolverDesempateDTO) => {
     await resolverDesempateMutation.mutateAsync(payload);
   };
 
+  // Cierra la fase actual y, si el backend devuelve una `faseSiguiente`, enfoca esa nueva fase
   const handleCerrarFase = async () => {
     if (!faseActual) {
       return;
