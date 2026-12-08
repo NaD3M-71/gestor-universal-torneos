@@ -9,6 +9,10 @@ import type {
 } from "../types/fase.types";
 import { validarId } from "@utils/validarId";
 
+/**
+ * Construye el objeto `params` para endpoints que aceptan `faseId` opcional.
+ * Si no se pasa `faseId`, el backend resuelve qué fase consultar por defecto.
+ */
 const paramsFase = (faseId?: number): { params?: { faseId: number } } => {
   if (faseId === undefined) {
     return {};
@@ -16,6 +20,10 @@ const paramsFase = (faseId?: number): { params?: { faseId: number } } => {
   return { params: { faseId: validarId(faseId, "ID de fase") } };
 };
 
+/**
+ * Obtiene la tabla de posiciones de una fase de liga o grupos.
+ * Desempaqueta `data.tabla` para entregar directamente `TablaPosiciones`.
+ */
 export const obtenerPosicionesFase = async (
   torneoId: number,
   faseId?: number,
@@ -28,6 +36,10 @@ export const obtenerPosicionesFase = async (
   return data.tabla;
 };
 
+/**
+ * Obtiene el cuadro eliminatorio de una fase (simple o ida y vuelta).
+ * Desempaqueta `data.bracket` para entregar directamente `BracketTorneo`.
+ */
 export const obtenerBracketFase = async (
   torneoId: number,
   faseId?: number,
@@ -40,6 +52,10 @@ export const obtenerBracketFase = async (
   return data.bracket;
 };
 
+/**
+ * Consulta si existen empates relevantes en una fase de puntos que deban
+ * resolverse manualmente antes de cerrarla.
+ */
 export const obtenerEmpatesFase = async (
   torneoId: number,
   faseId: number,
@@ -52,6 +68,9 @@ export const obtenerEmpatesFase = async (
   return data;
 };
 
+/**
+ * Envía el orden manual de desempate para los equipos empatados de la fase.
+ */
 export const resolverDesempateFase = async (
   torneoId: number,
   faseId: number,
@@ -66,6 +85,10 @@ export const resolverDesempateFase = async (
   return data;
 };
 
+/**
+ * Cierra la fase activa. Según el torneo, esto activa la siguiente fase
+ * (por ejemplo, pasa de grupos a eliminación) o da por finalizado el torneo.
+ */
 export const cerrarFaseTorneo = async (
   torneoId: number,
   faseId: number,

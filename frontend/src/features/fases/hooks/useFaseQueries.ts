@@ -67,7 +67,9 @@ export function usePosicionesFaseQuery(
 }
 
 /**
- * Obtiene el cuadro de una fase de eliminación (`GET /api/torneos/:torneoId/bracket`).
+ * Obtiene el cuadro de una fase de eliminación, evita pedir brackets para fases
+ * que no son eliminatorias o que aún no comenzaron.
+ * (`GET /api/torneos/:torneoId/bracket`).
  */
 export function useBracketFaseQuery(
   torneoId: number,
@@ -115,9 +117,10 @@ export function useEmpatesFaseQuery(
       faseId > 0,
   });
 }
-
 /**
- * Mutación para resolver un empate relevante asignando el orden de clasificación
+ * Mutación para guardar el orden manual de desempate en una fase.
+ * Al tener éxito, refresca las queries de fases y el detalle del torneo para
+ * reflejar el nuevo orden/ventaja y avisa si aún quedan empates por resolver.
  * (`PUT /api/torneos/:torneoId/fases/:faseId/desempate`).
  */
 export function useResolverDesempateMutation(torneoId: number, faseId: number) {
@@ -146,8 +149,11 @@ export function useResolverDesempateMutation(torneoId: number, faseId: number) {
 }
 
 /**
- * Mutación para cerrar una fase activa (`PATCH /api/torneos/:torneoId/fases/:faseId/cerrar`).
- * Si hay fase siguiente la activa; si era la última, finaliza el torneo con su campeón.
+ * Mutación para cerrar una fase activa.
+ * Invalida fases, enfrentamientos y listados de torneos; si el backend devuelve
+ * el torneo ya finalizado, actualiza directamente su caché en `detalle` y
+ * muestra el campeón si existe.
+ * (`PATCH /api/torneos/:torneoId/fases/:faseId/cerrar`).
  */
 export function useCerrarFaseMutation(torneoId: number) {
   const queryClient = useQueryClient();

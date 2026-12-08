@@ -13,6 +13,10 @@ export interface CuadroEliminacionFaseProps {
   ) => void;
 }
 
+/**
+ * Adapta un `PartidoBracketItem` del cuadro (bracket) al modelo `Enfrentamiento`
+ * que espera el formulario/modal de carga de resultados.
+ */
 const aEnfrentamientoDesdeBracket = (
   partido: PartidoBracketItem,
   faseId: number,
@@ -37,6 +41,9 @@ const aEnfrentamientoDesdeBracket = (
   jugado: partido.ganadorId !== null,
 });
 
+/**
+ * Renderiza un cruce único (partido simple o BYE) dentro de una ronda.
+ */
 function TarjetaPartidoSimple({
   partido,
   faseId,
@@ -50,9 +57,12 @@ function TarjetaPartidoSimple({
   puedeEditar: boolean;
   onSeleccionar: (partido: Enfrentamiento, modo: ModoCargaResultado) => void;
 }) {
+  // Si aún no clasificó el equipo desde una ronda anterior, se muestra "Por definir"
   const nombreA = partido.equipoA?.nombre ?? "Por definir";
   const nombreB =
     partido.equipoB?.nombre ?? (partido.esBye ? "BYE" : "Por definir");
+
+  // Solo se habilita cargar/editar resultado cuando no es BYE y ambos equipos tienen ID
   const equiposListos =
     !partido.esBye &&
     partido.equipoA?.id !== undefined &&

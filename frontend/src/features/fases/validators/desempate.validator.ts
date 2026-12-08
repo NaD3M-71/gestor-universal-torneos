@@ -1,11 +1,23 @@
 import { z } from "zod";
 import type { ResolverDesempateDTO } from "../types/fase.types";
 
+/**
+ * Datos crudos que maneja el formulario de desempate antes de validar o enviar.
+ * `orden` guarda los IDs de equipos en el orden elegido (de mejor a peor puesto).
+ */
 export interface FormularioDesempateInput {
   orden: number[];
   comentario: string;
 }
 
+/**
+ * Construye el esquema Zod para validar un desempate manual sobre un grupo de
+ * equipos empatados.
+ *
+ * ¿Por qué depende de `equiposEmpatadosIds`? Porque el organizador no puede
+ * omitir equipos, duplicar alguno ni meter uno ajeno al empate: el arreglo
+ * `orden` debe ser una permutación exacta de los equipos involucrados.
+ */
 export const crearDesempateSchema = (equiposEmpatadosIds: number[]) =>
   z
     .object({
@@ -15,6 +27,7 @@ export const crearDesempateSchema = (equiposEmpatadosIds: number[]) =>
         .max(250, "El comentario no puede superar los 250 caracteres."),
     })
     .superRefine((datos, ctx) => {
+      // Verifica que se hayan posicionado todos los equipos del empate.
       if (datos.orden.length !== equiposEmpatadosIds.length) {
         ctx.addIssue({
           code: "custom",
@@ -27,6 +40,7 @@ export const crearDesempateSchema = (equiposEmpatadosIds: number[]) =>
       const esperados = new Set(equiposEmpatadosIds);
       const recibidos = new Set(datos.orden);
 
+      // Evita duplicados (un set más chico) o IDs distintos a los que empataron
       if (
         recibidos.size !== esperados.size ||
         ![...esperados].every((id) => recibidos.has(id))

@@ -4,17 +4,25 @@ import type {
   ResolverDesempateDTO,
 } from "../types/fase.types";
 
+interface TarjetaEmpateProps {
+  empate: EmpateRelevante;
+  indice: number;
+  enviando: boolean;
+  onGuardar: (payload: ResolverDesempateDTO) => Promise<void> | void;
+}
+
+/**
+ * Tarjeta interactiva para resolver un bloque de equipos empatados en puntos
+ * Permite reordenar manualmente de mejor a peor puesto, ver los enfrentamientos
+ * directos entre ellos, agregar un comentario opcional y guardar el orden.
+ */
 export function TarjetaEmpate({
   empate,
   indice,
   enviando,
   onGuardar,
-}: {
-  empate: EmpateRelevante;
-  indice: number;
-  enviando: boolean;
-  onGuardar: (payload: ResolverDesempateDTO) => Promise<void> | void;
-}) {
+}: TarjetaEmpateProps) {
+  // Delega el estado del orden, comentario, errores, movimiento y validación Zod al hook
   const {
     ordenIds,
     mapaEquipos,
@@ -39,6 +47,7 @@ export function TarjetaEmpate({
         </span>
       </div>
 
+      {/* Lista reordenable mediante botones ↑ y ↓ */}
       <ul className="space-y-1.5">
         {ordenIds.map((equipoId, idx) => {
           const equipo = mapaEquipos.get(equipoId);
@@ -56,6 +65,7 @@ export function TarjetaEmpate({
               </span>
 
               <div className="flex gap-1">
+                {/* Deshabilita subir si ya está primero (`idx === 0`) o si se está guardando */}
                 <button
                   type="button"
                   disabled={idx === 0 || enviando}
@@ -64,6 +74,7 @@ export function TarjetaEmpate({
                 >
                   ↑
                 </button>
+                {/* Deshabilita bajar si ya está último (`idx === ordenIds.length - 1`) o enviando */}
                 <button
                   type="button"
                   disabled={idx === ordenIds.length - 1 || enviando}
@@ -78,6 +89,7 @@ export function TarjetaEmpate({
         })}
       </ul>
 
+      {/* Cruces entre los equipos empatados para orientar la decisión */}
       {empate.directos.length > 0 && (
         <div className="text-xs opacity-80">
           <strong>Cruces directos entre empatados:</strong>{" "}
@@ -104,8 +116,10 @@ export function TarjetaEmpate({
         />
       </div>
 
+      {/* Mensaje de error de validación devuelto por el hook (si existe) */}
       {error && <p className="text-xs text-red-600">{error}</p>}
 
+      {/* Dispara validación Zod + mapeo a DTO + callback `onGuardar` */}
       <button
         type="button"
         disabled={enviando}

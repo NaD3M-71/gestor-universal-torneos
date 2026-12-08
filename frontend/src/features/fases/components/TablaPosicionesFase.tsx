@@ -7,6 +7,8 @@ import {
   type TableFeatures,
 } from "@tanstack/react-table";
 import type { FilaPosicion } from "../types/fase.types";
+// Importamos el hook que encapsula la agrupación y detección de grupos
+import { useTablaPosiciones } from "../hooks/useTablaPosiciones";
 
 export interface TablaPosicionesFaseProps {
   filas: FilaPosicion[];
@@ -15,6 +17,9 @@ export interface TablaPosicionesFaseProps {
   cargando?: boolean;
 }
 
+// En TanStack Table v9, las características son opt-in y se declaran con `tableFeatures(...)`.
+// Pasar `{}` indica que esta tabla solo usa el comportamiento base (sin ordenamiento,
+// filtrado ni paginación extra)
 const features = tableFeatures({});
 const columnHelper = createColumnHelper<TableFeatures, FilaPosicion>();
 
@@ -52,6 +57,7 @@ function SubtablaGrupo({
           header: "DG",
           cell: (info) => {
             const val = info.getValue();
+            // Muestra "+" delante de diferencias positivas para facilitar lectura
             return <span>{val > 0 ? `+${val}` : val}</span>;
           },
         }),
@@ -59,6 +65,7 @@ function SubtablaGrupo({
           header: "VD",
           cell: (info) => {
             const val = info.getValue();
+            // Evita ruido visual cuando no hubo ajuste por desempate manual
             return val !== 0 ? (
               <span>{val}</span>
             ) : (
@@ -74,6 +81,8 @@ function SubtablaGrupo({
     [],
   );
 
+  // Instancia la tabla de TanStack Table para las filas de este grupo (`data: filas`).
+  // Al no registrar features de ordenamiento/filtrado en `features`, las filas se muestran en el orden recibido.
   const table = useTable<TableFeatures, FilaPosicion>({
     features,
     data: filas,
@@ -106,8 +115,10 @@ function SubtablaGrupo({
             ))}
           </thead>
           <tbody className="divide-y">
+            {/* `getRowModel().rows` entrega las filas procesadas por la instancia de tabla. */}
             {table.getRowModel().rows.map((row) => {
               const fila = row.original;
+              // Evalúa si la posición del equipo entra dentro del cupo de clasificación
               const clasifica =
                 lineaDeCorte !== null &&
                 lineaDeCorte !== undefined &&
@@ -142,16 +153,8 @@ export function TablaPosicionesFase({
   comentarioDesempate = null,
   cargando = false,
 }: TablaPosicionesFaseProps) {
-  const grupos = useMemo(() => {
-    const mapa = new Map<number | null, FilaPosicion[]>();
-    for (const fila of filas) {
-      const key = fila.grupo ?? null;
-      const lista = mapa.get(key) ?? [];
-      lista.push(fila);
-      mapa.set(key, lista);
-    }
-    return [...mapa.entries()].sort(([a], [b]) => (a ?? 0) - (b ?? 0));
-  }, [filas]);
+  // Delegamos la agrupación por `grupo` y la detección `tieneGrupos` al hook
+  const { grupos, tieneGrupos } = useTablaPosiciones(filas);
 
   if (cargando) {
     return (
@@ -169,8 +172,6 @@ export function TablaPosicionesFase({
     );
   }
 
-  const tieneGrupos = grupos.some(([grupoId]) => grupoId !== null);
-
   return (
     <div className="space-y-4">
       {comentarioDesempate && (
@@ -179,8 +180,11 @@ export function TablaPosicionesFase({
         </div>
       )}
 
+      {/* Renderiza una subtabla por cada entrada [grupoId, filasGrupo] devuelta por el hook */}
       <div className="space-y-6">
         {grupos.map(([grupoId, filasGrupo]) => (
+          //En formato grupos, tieneGrupos es true, cada SubtablaGrupo recibe
+          // titulo="Grupo 1", "Grupo 2", etc.
           <SubtablaGrupo
             key={grupoId ?? "general"}
             titulo={tieneGrupos ? `Grupo ${grupoId ?? "-"}` : null}
@@ -190,12 +194,15 @@ export function TablaPosicionesFase({
         ))}
       </div>
 
-      {lineaDeCorte !== null && lineaDeCorte !== undefined && (
-        <p className="text-xs opacity-70">
-          Filas resaltadas: clasifican los primeros {lineaDeCorte}{" "}
-          {tieneGrupos ? "por grupo" : "de la tabla"}.
-        </p>
-      )}
+      {/* Aclara si el corte aplica por grupo o sobre la tabla general */}
+      {lineaDeCorte !== null &&
+        lineaDeCorte !== undefined &&
+        lineaDeCorte > 0 && (
+          <p className="text-xs opacity-70">
+            Filas resaltadas: clasifican los primeros {lineaDeCorte}{" "}
+            {tieneGrupos ? "por grupo" : "de la tabla"}.
+          </p>
+        )}
     </div>
   );
 }

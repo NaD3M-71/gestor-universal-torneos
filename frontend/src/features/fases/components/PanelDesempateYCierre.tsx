@@ -27,12 +27,16 @@ export function PanelDesempateYCierre({
   onResolverDesempate,
   onCerrarFase,
 }: PanelDesempateYCierreProps) {
+  // Si la fase no está activa, no se muestran controles de desempate ni cierre
   if (!esFaseActiva) {
     return null;
   }
 
+  // Las fases de eliminación directa no usan desempates manuales de tabla por puntos
   const empatesPendientes = !esEliminacion ? (datosEmpates?.empates ?? []) : [];
   const hayEmpatesSinResolver = empatesPendientes.length > 0;
+
+  // Solo se habilita el cierre si no quedan partidos pendientes ni empates sin resolver
   const puedeCerrar = !hayPartidosPendientes && !hayEmpatesSinResolver;
 
   return (
@@ -42,6 +46,8 @@ export function PanelDesempateYCierre({
           <h3 className="text-base font-bold">
             Cierre y desempates de la fase
           </h3>
+
+          {/* Mensaje guía según el estado actual de bloqueo para cerrar la fase */}
           <p className="text-xs opacity-75">
             {hayPartidosPendientes
               ? "Completá todos los resultados pendientes para habilitar el cierre."
@@ -65,10 +71,12 @@ export function PanelDesempateYCierre({
         </button>
       </div>
 
+      {/* Estado de carga al consultar empates de una fase de puntos */}
       {!esEliminacion && cargandoEmpates && (
         <p className="text-xs opacity-75">Verificando empates relevantes...</p>
       )}
 
+      {/* Renderiza una tarjeta interactiva por cada empate relevante pendiente */}
       {!esEliminacion && hayEmpatesSinResolver && (
         <div className="space-y-3">
           {empatesPendientes.map((empate, idx) => (
