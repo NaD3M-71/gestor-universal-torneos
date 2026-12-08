@@ -11,8 +11,8 @@ export type ModoCargaResultado = "puntos" | "eliminacion" | "ida_serie";
 // Contexto necesario para aplicar las reglas de negocio adecuadas en la validación y el mapeo
 export interface ContextoValidacionResultado {
   modo: ModoCargaResultado;
-  equipoAId: number;
-  equipoBId: number;
+  equipoAId: number | null;
+  equipoBId: number | null;
   sistemaPuntuacion?: SistemaPuntuacion;
 }
 
@@ -23,6 +23,9 @@ export interface FormularioResultadoInput {
   marcadorB: string;
   comentario: string;
 }
+
+const esIdEquipoValido = (id: number | null | undefined): id is number =>
+  typeof id === "number" && Number.isInteger(id) && id > 0;
 
 // Convierte un marcador ingresado como texto en entero >= 0, o `undefined` si está vacío.
 // Si tiene texto inválido (no entero o negativo), registra un error en Zod sobre el campo correspondiente
@@ -124,6 +127,21 @@ export const crearResultadoSchema = (contexto: ContextoValidacionResultado) =>
             message: "Con el sistema ganada/perdida no se permiten empates.",
           });
         }
+        return;
+      }
+
+      // Evita enviar un `ganadorId` inválido (como 0 o null) si el partido no tiene
+      // definido correctamente el ID del equipo ganador seleccionado.
+      const ganadorId =
+        datos.resultado === "equipoA" ? contexto.equipoAId : contexto.equipoBId;
+
+      if (!esIdEquipoValido(ganadorId)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["resultado"],
+          message:
+            "El equipo seleccionado no tiene un ID válido para registrar como ganador.",
+        });
       }
     });
 
@@ -160,9 +178,12 @@ export const mapearFormularioAResultadoDTO = (
     return { ...base, empate: true };
   }
 
-  // En cualquier otro caso válido, se envía el `ganadorId` correspondiente al lado elegido
   const ganadorId =
     datos.resultado === "equipoA" ? contexto.equipoAId : contexto.equipoBId;
+
+  if (!esIdEquipoValido(ganadorId)) {
+    throw new Error("El ganador debe ser el ID válido de un equipo.");
+  }
 
   return { ...base, ganadorId };
 };

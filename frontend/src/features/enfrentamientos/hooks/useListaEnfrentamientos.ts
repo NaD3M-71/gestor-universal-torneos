@@ -3,25 +3,85 @@ import type { Enfrentamiento } from "../types/enfrentamiento.types";
 
 export type FiltroEstadoPartido = "todos" | "pendientes" | "jugados";
 
+interface InfoInstancia {
+  claveGrupo: string;
+  etiquetaGrupo: string | null;
+  ordenGrupo: number;
+  claveFecha: string;
+  etiquetaFecha: string;
+  ordenFecha: number;
+}
+
 /**
- * Transforma un identificador crudo de instancia (ej. "grupo_1_fecha_2" o
- * "cuartos_de_final") en una etiqueta legible para el usuario.
+ * Extrae información de fecha/instancia y grupo a partir de `instancia`
+ * (por ejemplo, `"grupo_1_fecha_2"` -> Fecha 2, Grupo 1; `"fecha_1"` -> Fecha 1).
+ */
+const parsearInstancia = (instancia: string | null): InfoInstancia => {
+  if (!instancia) {
+    return {
+      claveGrupo: "sin_grupo",
+      etiquetaGrupo: null,
+      ordenGrupo: 999,
+      claveFecha: "general",
+      etiquetaFecha: "Partidos",
+      ordenFecha: 999,
+    };
+  }
+
+  const matchGrupoFecha = instancia.match(/^grupo_(\d+)_fecha_(\d+)$/);
+  if (matchGrupoFecha) {
+    const numGrupo = Number(matchGrupoFecha[1]);
+    const numFecha = Number(matchGrupoFecha[2]);
+    return {
+      claveGrupo: `grupo_${numGrupo}`,
+      etiquetaGrupo: `Grupo ${numGrupo}`,
+      ordenGrupo: numGrupo,
+      claveFecha: `fecha_${numFecha}`,
+      etiquetaFecha: `Fecha ${numFecha}`,
+      ordenFecha: numFecha,
+    };
+  }
+
+  const matchFecha = instancia.match(/^fecha_(\d+)$/);
+  if (matchFecha) {
+    const numFecha = Number(matchFecha[1]);
+    return {
+      claveGrupo: "sin_grupo",
+      etiquetaGrupo: null,
+      ordenGrupo: 999,
+      claveFecha: `fecha_${numFecha}`,
+      etiquetaFecha: `Fecha ${numFecha}`,
+      ordenFecha: numFecha,
+    };
+  }
+
+  const etiquetaFormateada = instancia
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (letra) => letra.toUpperCase());
+
+  return {
+    claveGrupo: "sin_grupo",
+    etiquetaGrupo: null,
+    ordenGrupo: 999,
+    claveFecha: instancia,
+    etiquetaFecha: etiquetaFormateada,
+    ordenFecha: 500,
+  };
+};
+
+/**
+ * Transforma un identificador crudo de instancia (ej. `"grupo_1_fecha_2"` o
+ * `"cuartos_de_final"`) en una etiqueta legible para el usuario.
  */
 export const formatearInstanciaEnfrentamiento = (
   instancia: string | null,
 ): string => {
-  // Si no hay instancia definida, se usa un título genérico
-  if (!instancia) {
-    return "Partidos";
+  const info = parsearInstancia(instancia);
+  if (info.etiquetaGrupo) {
+    return `${info.etiquetaFecha} · ${info.etiquetaGrupo}`;
   }
-
-  return instancia
-    .replace(/^grupo_(\d+)_fecha_(\d+)$/, "Grupo $1 · Fecha $2") // Patrón específico para fases de grupos con fecha
-    .replace(/^fecha_(\d+)$/, "Fecha $1") // Patrón para fechas de liga o fases sin grupo
-    .replace(/_/g, " ") // Convierte guiones bajos restantes en espacios
-    .replace(/\b\w/g, (letra) => letra.toUpperCase()); // Pone en mayúscula la inicial de cada palabra
+  return info.etiquetaFecha;
 };
-
 /**
  * Determina si un enfrentamiento ya fue disputado. Prioriza el booleano
  * `jugado` si viene informado y, si no, infiere por ganador o marcadores.
@@ -36,10 +96,22 @@ export const esPartidoJugado = (partido: Enfrentamiento): boolean => {
   );
 };
 
+export interface SeccionFechaGrupo {
+  clave: string;
+  titulo: string;
+  partidos: Enfrentamiento[];
+}
+
+export interface GrupoFechaEnfrentamientos {
+  claveFecha: string;
+  etiquetaFecha: string;
+  secciones: SeccionFechaGrupo[];
+}
+
 /**
- * Hook que gestiona el estado de filtros (instancia y estado del partido),
- * genera las opciones de instancia disponibles, filtra los partidos y los
- * agrupa por instancia manteniendo su orden de aparición.
+ * Hook que gestiona los filtros por fecha/instancia y estado del partido,
+ * y agrupa los partidos en orden cronológico por fecha (y dentro de cada fecha,
+ * por grupo) para facilitar la carga jornada a jornada.
  */
 export function useListaEnfrentamientos(enfrentamientos: Enfrentamiento[]) {
   // "todas" indica que no se restringe por fecha o instancia
@@ -48,23 +120,36 @@ export function useListaEnfrentamientos(enfrentamientos: Enfrentamiento[]) {
   const [filtroEstado, setFiltroEstado] =
     useState<FiltroEstadoPartido>("todos");
 
-  // Arma las opciones del selector sin duplicar instancias, respetando el orden original
+  // Opciones del selector agrupadas por fecha en orden cronológico.
   const instanciasDisponibles = useMemo(() => {
-    const vistas = new Set<string>();
-    const opciones: { valor: string; etiqueta: string }[] = [];
+    const vistas = new Map<
+      string,
+      {
+        valor: string;
+        etiqueta: string;
+        ordenFecha: number;
+        ordenGrupo: number;
+      }
+    >();
 
     for (const partido of enfrentamientos) {
       const clave = partido.instancia ?? "general";
       if (!vistas.has(clave)) {
-        vistas.add(clave);
-        opciones.push({
+        const info = parsearInstancia(partido.instancia);
+        vistas.set(clave, {
           valor: clave,
           etiqueta: formatearInstanciaEnfrentamiento(partido.instancia),
+          ordenFecha: info.ordenFecha,
+          ordenGrupo: info.ordenGrupo,
         });
       }
     }
 
-    return opciones;
+    return [...vistas.values()]
+      .sort(
+        (a, b) => a.ordenFecha - b.ordenFecha || a.ordenGrupo - b.ordenGrupo,
+      )
+      .map(({ valor, etiqueta }) => ({ valor, etiqueta }));
   }, [enfrentamientos]);
 
   // Filtramos los enfrentamientos: aplica primero el filtro de instancia y luego el de estado (pendientes / jugados)
@@ -90,16 +175,70 @@ export function useListaEnfrentamientos(enfrentamientos: Enfrentamiento[]) {
     });
   }, [enfrentamientos, instanciaSeleccionada, filtroEstado]);
 
-  // Agrupamos los partidos ya filtrados en pares `[claveInstancia, Enfrentamiento[]]`
-  const gruposPorInstancia = useMemo(() => {
-    const mapa = new Map<string, Enfrentamiento[]>();
+  // Agrupa primero por Fecha (en orden cronológico) y dentro de cada Fecha
+  // por Grupo (Grupo 1, Grupo 2, ...).
+  const gruposCronologicos = useMemo<GrupoFechaEnfrentamientos[]>(() => {
+    const mapaFechas = new Map<
+      string,
+      {
+        claveFecha: string;
+        etiquetaFecha: string;
+        ordenFecha: number;
+        mapaSecciones: Map<
+          string,
+          {
+            clave: string;
+            titulo: string;
+            ordenGrupo: number;
+            partidos: Enfrentamiento[];
+          }
+        >;
+      }
+    >();
+
     for (const partido of enfrentamientosFiltrados) {
-      const clave = partido.instancia ?? "general";
-      const lista = mapa.get(clave) ?? [];
-      lista.push(partido);
-      mapa.set(clave, lista);
+      const info = parsearInstancia(partido.instancia);
+      let fechaEntry = mapaFechas.get(info.claveFecha);
+
+      if (!fechaEntry) {
+        fechaEntry = {
+          claveFecha: info.claveFecha,
+          etiquetaFecha: info.etiquetaFecha,
+          ordenFecha: info.ordenFecha,
+          mapaSecciones: new Map(),
+        };
+        mapaFechas.set(info.claveFecha, fechaEntry);
+      }
+
+      const claveSeccion = `${info.claveFecha}_${info.claveGrupo}`;
+      let seccionEntry = fechaEntry.mapaSecciones.get(claveSeccion);
+
+      if (!seccionEntry) {
+        seccionEntry = {
+          clave: claveSeccion,
+          titulo: info.etiquetaGrupo ?? info.etiquetaFecha,
+          ordenGrupo: info.ordenGrupo,
+          partidos: [],
+        };
+        fechaEntry.mapaSecciones.set(claveSeccion, seccionEntry);
+      }
+
+      seccionEntry.partidos.push(partido);
     }
-    return [...mapa.entries()];
+
+    return [...mapaFechas.values()]
+      .sort((a, b) => a.ordenFecha - b.ordenFecha)
+      .map((fecha) => ({
+        claveFecha: fecha.claveFecha,
+        etiquetaFecha: fecha.etiquetaFecha,
+        secciones: [...fecha.mapaSecciones.values()]
+          .sort((a, b) => a.ordenGrupo - b.ordenGrupo)
+          .map(({ clave, titulo, partidos }) => ({
+            clave,
+            titulo,
+            partidos,
+          })),
+      }));
   }, [enfrentamientosFiltrados]);
 
   return {
@@ -108,7 +247,7 @@ export function useListaEnfrentamientos(enfrentamientos: Enfrentamiento[]) {
     filtroEstado,
     setFiltroEstado,
     instanciasDisponibles,
-    gruposPorInstancia,
+    gruposCronologicos,
     totalFiltrados: enfrentamientosFiltrados.length,
   };
 }

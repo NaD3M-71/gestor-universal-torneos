@@ -18,23 +18,37 @@ export interface ModalCargarResultadoProps {
   ) => Promise<void> | void;
 }
 
+interface ContenidoModalProps extends Omit<
+  ModalCargarResultadoProps,
+  "enfrentamiento" | "enviando"
+> {
+  enfrentamiento: Enfrentamiento;
+  enviando: boolean;
+}
+
 /**
  * Modal que presenta el formulario para cargar o editar el resultado de un
  * enfrentamiento, adaptando sus opciones según `modo` y `sistemaPuntuacion`.
  */
-export function ModalCargarResultado({
+function ContenidoModalResultado({
   enfrentamiento,
   modo,
   sistemaPuntuacion,
   enviando = false,
   onCerrar,
   onGuardar,
-}: ModalCargarResultadoProps) {
+}: ContenidoModalProps) {
   // Delega estado del formulario, validación Zod y submit al hook `useFormularioResultado`
   const {
     form,
     errores,
+    confirmado,
     permiteEmpate,
+    nombreA,
+    nombreB,
+    tieneMarcador,
+    textoResultado,
+    avisoMarcador,
     setResultado,
     setMarcadorA,
     setMarcadorB,
@@ -50,14 +64,6 @@ export function ModalCargarResultado({
   if (!enfrentamiento) {
     return null;
   }
-
-  // Fallback legible con ID si el objeto `equipoA` o `equipoB` no viene poblado
-  const nombreA =
-    enfrentamiento.equipoA?.nombre ??
-    `Equipo #${enfrentamiento.equipoAId ?? "-"}`;
-  const nombreB =
-    enfrentamiento.equipoB?.nombre ??
-    `Equipo #${enfrentamiento.equipoBId ?? "-"}`;
 
   return (
     <div
@@ -192,6 +198,35 @@ export function ModalCargarResultado({
             )}
           </div>
 
+          {confirmado && (
+            <div className="space-y-1.5 rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-gray-800">
+              <p className="font-semibold text-blue-900">
+                Revisá y confirmá el resultado antes de guardar:
+              </p>
+              <p>
+                <strong>Resolución:</strong> {textoResultado}
+              </p>
+              <p>
+                <strong>Marcador:</strong>{" "}
+                {tieneMarcador
+                  ? `${nombreA} ${form.marcadorA.trim()} - ${form.marcadorB.trim()} ${nombreB}`
+                  : form.resultado === "empate"
+                    ? "0 - 0 (por defecto en empate sin marcador)"
+                    : "Sin marcador"}
+              </p>
+              {form.comentario.trim() !== "" && (
+                <p>
+                  <strong>Comentario:</strong> {form.comentario.trim()}
+                </p>
+              )}
+              {avisoMarcador && (
+                <p className="rounded border border-amber-300 bg-amber-100 p-2 font-medium text-amber-900">
+                  {avisoMarcador}
+                </p>
+              )}
+            </div>
+          )}
+
           {errores.general && (
             <p className="text-xs text-red-600">{errores.general}</p>
           )}
@@ -211,11 +246,33 @@ export function ModalCargarResultado({
               disabled={enviando}
               className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
             >
-              {enviando ? "Guardando..." : "Guardar resultado"}
+              {enviando
+                ? "Guardando..."
+                : confirmado
+                  ? "Confirmar y guardar"
+                  : "Revisar resultado"}
             </button>
           </div>
         </form>
       </div>
     </div>
+  );
+}
+
+export function ModalCargarResultado(props: ModalCargarResultadoProps) {
+  if (!props.enfrentamiento) {
+    return null;
+  }
+
+  return (
+    <ContenidoModalResultado
+      key={`${props.enfrentamiento.id}-${props.modo}`}
+      enfrentamiento={props.enfrentamiento}
+      modo={props.modo}
+      sistemaPuntuacion={props.sistemaPuntuacion}
+      enviando={props.enviando ?? false}
+      onCerrar={props.onCerrar}
+      onGuardar={props.onGuardar}
+    />
   );
 }

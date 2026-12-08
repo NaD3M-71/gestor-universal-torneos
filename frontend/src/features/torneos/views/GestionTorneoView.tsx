@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { TablaPosicionesFase } from "@features/fases/components/TablaPosicionesFase";
 import { CuadroEliminacionFase } from "@features/fases/components/CuadroEliminacionFase";
 import { PanelDesempateYCierre } from "@features/fases/components/PanelDesempateYCierre";
@@ -10,16 +11,20 @@ export interface GestionTorneoViewProps {
   onVolver?: () => void;
 }
 
+type PestanaFasePuntos = "enfrentamientos" | "posiciones";
+
 /**
  * Vista principal de gestión de un torneo: coordina selección de fase,
- * visualización de posiciones/enfrentamientos o cuadro eliminatorio,
+ * visualización de enfrentamientos/posiciones o cuadro eliminatorio,
  * cierre/desempates y modal de carga de resultados.
  */
 export function GestionTorneoView({
   torneoId,
   onVolver,
 }: GestionTorneoViewProps) {
-  // Concentra consultas, mutaciones y estados de UI en el hook `useGestionTorneo`
+  const [pestanaActiva, setPestanaActiva] =
+    useState<PestanaFasePuntos>("enfrentamientos");
+
   const {
     torneo,
     cargandoTorneo,
@@ -47,12 +52,10 @@ export function GestionTorneoView({
     handleCerrarFase,
   } = useGestionTorneo(torneoId);
 
-  // Estado inicial de carga del torneo
   if (cargandoTorneo) {
     return <div className="p-6 text-sm opacity-75">Cargando torneo...</div>;
   }
 
-  // Estado de error o torneo inexistente
   if (errorTorneo || !torneo) {
     return (
       <div className="space-y-3 p-6">
@@ -72,9 +75,15 @@ export function GestionTorneoView({
     );
   }
 
+  // En fases activas de puntos, el panel de desempate/cierre se muestra de forma
+  // prominente cuando ya no quedan partidos pendientes (o cuando el usuario consulta posiciones).
+  const mostrarPanelDesempateYCierre =
+    Boolean(faseActual) &&
+    esFaseActiva &&
+    (!hayPartidosPendientes || pestanaActiva === "posiciones");
+
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-6">
-      {/* Encabezado del torneo con estado y botón para volver al listado */}
       <header className="flex flex-wrap items-center justify-between gap-4 border-b pb-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
@@ -99,7 +108,6 @@ export function GestionTorneoView({
         )}
       </header>
 
-      {/* Banner destacado cuando el torneo concluyó y tiene campeón asignado */}
       {torneo.estado === "finalizado" && torneo.campeon && (
         <div className="rounded-xl border border-emerald-500/50 bg-emerald-500/10 p-4">
           <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
@@ -109,7 +117,6 @@ export function GestionTorneoView({
         </div>
       )}
 
-      {/* Selector de pestañas/botones para cambiar entre las fases ordenadas del torneo */}
       {fasesOrdenadas.length > 0 && (
         <nav className="flex flex-wrap gap-2" aria-label="Fases del torneo">
           {fasesOrdenadas.map((fase) => {
@@ -133,7 +140,6 @@ export function GestionTorneoView({
         </nav>
       )}
 
-      {/* Contenido principal según el estado de la fase seleccionada y su modalidad */}
       {!faseActual ? (
         <div className="rounded-xl border p-6 text-sm opacity-75">
           Este torneo no tiene fases configuradas.
@@ -155,9 +161,60 @@ export function GestionTorneoView({
           />
         </section>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-12">
-          <section className="space-y-4 lg:col-span-6">
-            <h2 className="text-lg font-bold">Tabla de posiciones</h2>
+        <section className="space-y-4">
+          {/* Subpestañas para alternar entre carga de partidos y consulta de posiciones */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+            <div
+              className="flex gap-2"
+              role="tablist"
+              aria-label="Vista de fase"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={pestanaActiva === "enfrentamientos"}
+                onClick={() => setPestanaActiva("enfrentamientos")}
+                className={`rounded-lg border px-3.5 py-1.5 text-sm font-medium transition ${
+                  pestanaActiva === "enfrentamientos"
+                    ? "border-blue-600 bg-blue-600 text-white"
+                    : "hover:bg-black/5"
+                }`}
+              >
+                Enfrentamientos
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={pestanaActiva === "posiciones"}
+                onClick={() => setPestanaActiva("posiciones")}
+                className={`rounded-lg border px-3.5 py-1.5 text-sm font-medium transition ${
+                  pestanaActiva === "posiciones"
+                    ? "border-blue-600 bg-blue-600 text-white"
+                    : "hover:bg-black/5"
+                }`}
+              >
+                Tabla de posiciones
+              </button>
+            </div>
+
+            {esFaseActiva && hayPartidosPendientes && (
+              <span className="text-xs opacity-75">
+                Al completar todos los partidos se habilitarán desempates y
+                cierre de fase.
+              </span>
+            )}
+          </div>
+
+          {pestanaActiva === "enfrentamientos" ? (
+            <ListaEnfrentamientosFase
+              enfrentamientos={enfrentamientosQuery.data?.enfrentamientos ?? []}
+              puedeEditar={esFaseActiva}
+              cargando={enfrentamientosQuery.isLoading}
+              onSeleccionarPartido={(enfrentamiento) =>
+                abrirModalResultado(enfrentamiento, "puntos")
+              }
+            />
+          ) : (
             <TablaPosicionesFase
               filas={posicionesQuery.data?.posiciones ?? []}
               lineaDeCorte={faseActual.lineaDeCorte}
@@ -167,24 +224,11 @@ export function GestionTorneoView({
               }
               cargando={posicionesQuery.isLoading}
             />
-          </section>
-
-          <section className="space-y-4 lg:col-span-6">
-            <h2 className="text-lg font-bold">Enfrentamientos</h2>
-            <ListaEnfrentamientosFase
-              enfrentamientos={enfrentamientosQuery.data?.enfrentamientos ?? []}
-              puedeEditar={esFaseActiva}
-              cargando={enfrentamientosQuery.isLoading}
-              onSeleccionarPartido={(enfrentamiento) =>
-                abrirModalResultado(enfrentamiento, "puntos")
-              }
-            />
-          </section>
-        </div>
+          )}
+        </section>
       )}
 
-      {/* Panel de desempates y cierre de fase (solo cuando hay fase activa) */}
-      {faseActual && esFaseActiva && (
+      {mostrarPanelDesempateYCierre && faseActual && (
         <PanelDesempateYCierre
           esFaseActiva={esFaseActiva}
           esEliminacion={esEliminacion}
@@ -199,7 +243,6 @@ export function GestionTorneoView({
         />
       )}
 
-      {/* Modal compartido para cargar o editar resultados de partidos */}
       <ModalCargarResultado
         enfrentamiento={modalPartido?.enfrentamiento ?? null}
         modo={modalPartido?.modo ?? "puntos"}

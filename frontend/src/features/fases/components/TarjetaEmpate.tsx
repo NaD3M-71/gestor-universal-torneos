@@ -94,10 +94,19 @@ export function TarjetaEmpate({
         <div className="text-xs opacity-80">
           <strong>Cruces directos entre empatados:</strong>{" "}
           {empate.directos
-            .map(
-              (d) =>
-                `#${d.equipoAId} ${d.resultadoA ?? "-"} - ${d.resultadoB ?? "-"} #${d.equipoBId}`,
-            )
+            .map((d) => {
+              const nombreEqA =
+                d.equipoAId !== null
+                  ? (mapaEquipos.get(d.equipoAId)?.nombre ??
+                    `Equipo #${d.equipoAId}`)
+                  : "Equipo";
+              const nombreEqB =
+                d.equipoBId !== null
+                  ? (mapaEquipos.get(d.equipoBId)?.nombre ??
+                    `Equipo #${d.equipoBId}`)
+                  : "Equipo";
+              return `${nombreEqA} ${d.resultadoA ?? "-"} - ${d.resultadoB ?? "-"} ${nombreEqB}`;
+            })
             .join(" · ")}
         </div>
       )}

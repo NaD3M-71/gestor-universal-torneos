@@ -77,7 +77,7 @@ export function PanelDesempateYCierre({
       )}
 
       {/* Renderiza una tarjeta interactiva por cada empate relevante pendiente */}
-      {!esEliminacion && hayEmpatesSinResolver && (
+      {!hayPartidosPendientes && !esEliminacion && hayEmpatesSinResolver && (
         <div className="space-y-3">
           {empatesPendientes.map((empate, idx) => (
             <TarjetaEmpate

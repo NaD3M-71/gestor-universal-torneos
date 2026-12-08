@@ -1,6 +1,6 @@
+import { obtenerIdEquipo } from "../hooks/useFormularioResultado";
 import {
   esPartidoJugado,
-  formatearInstanciaEnfrentamiento,
   useListaEnfrentamientos,
   type FiltroEstadoPartido,
 } from "../hooks/useListaEnfrentamientos";
@@ -30,7 +30,7 @@ export function ListaEnfrentamientosFase({
     filtroEstado,
     setFiltroEstado,
     instanciasDisponibles,
-    gruposPorInstancia,
+    gruposCronologicos,
     totalFiltrados,
   } = useListaEnfrentamientos(enfrentamientos);
 
@@ -52,7 +52,6 @@ export function ListaEnfrentamientosFase({
 
   return (
     <div className="space-y-4">
-      {/* Barra de filtros: selector de instancia (si hay más de una) y botones de estado */}
       <div className="flex flex-wrap items-center gap-2">
         {instanciasDisponibles.length > 1 && (
           <select
@@ -94,100 +93,111 @@ export function ListaEnfrentamientosFase({
         </div>
       </div>
 
-      {/* Si hay partidos en la fase, pero ninguno coincide con el filtro activo */}
       {totalFiltrados === 0 ? (
         <div className="rounded-lg border p-4 text-sm opacity-75">
           No hay enfrentamientos que coincidan con el filtro seleccionado.
         </div>
       ) : (
         <div className="space-y-6">
-          {gruposPorInstancia.map(([clave, partidos]) => (
-            <div key={clave} className="space-y-2">
-              {/* Encabezado de grupo/fecha/instancia */}
-              <h4 className="text-sm font-semibold uppercase tracking-wide">
-                {formatearInstanciaEnfrentamiento(
-                  partidos[0]?.instancia ?? null,
-                )}
-              </h4>
+          {gruposCronologicos.map((bloqueFecha) => (
+            <div key={bloqueFecha.claveFecha} className="space-y-3">
+              <h3 className="border-b pb-1 text-sm font-bold uppercase tracking-wide">
+                {bloqueFecha.etiquetaFecha}
+              </h3>
 
-              <div className="divide-y rounded-lg border">
-                {partidos.map((partido) => {
-                  const jugado = esPartidoJugado(partido);
-
-                  // Requiere ambos IDs de equipo para habilitar la carga/edición de resultado
-                  const equiposListos =
-                    partido.equipoAId !== null && partido.equipoBId !== null;
-                  const nombreA =
-                    partido.equipoA?.nombre ??
-                    `Equipo #${partido.equipoAId ?? "-"}`;
-                  const nombreB =
-                    partido.equipoB?.nombre ??
-                    `Equipo #${partido.equipoBId ?? "-"}`;
+              <div className="space-y-4">
+                {bloqueFecha.secciones.map((seccion) => {
+                  const mostrarSubtituloGrupo =
+                    seccion.titulo !== bloqueFecha.etiquetaFecha;
 
                   return (
-                    <div
-                      key={partido.id}
-                      className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
-                    >
-                      {/* Equipos, marcador/vs, badge de estado y comentario opcional */}
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className={
-                            partido.ganadorId === partido.equipoAId &&
-                            partido.equipoAId !== null
-                              ? "font-bold"
-                              : undefined
-                          }
-                        >
-                          {nombreA}
-                        </span>
-
-                        <span className="rounded bg-black/5 px-2 py-0.5 text-xs font-semibold">
-                          {partido.resultadoA !== null &&
-                          partido.resultadoB !== null
-                            ? `${partido.resultadoA} - ${partido.resultadoB}`
-                            : "vs"}
-                        </span>
-
-                        <span
-                          className={
-                            partido.ganadorId === partido.equipoBId &&
-                            partido.equipoBId !== null
-                              ? "font-bold"
-                              : undefined
-                          }
-                        >
-                          {nombreB}
-                        </span>
-
-                        {/* Badge de estado: distingue entre empate, jugado con ganador y pendiente */}
-                        {jugado ? (
-                          <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-medium text-emerald-700">
-                            {partido.ganadorId === null ? "Empate" : "Jugado"}
-                          </span>
-                        ) : (
-                          <span className="rounded-full bg-black/5 px-2 py-0.5 text-xs opacity-70">
-                            Pendiente
-                          </span>
-                        )}
-
-                        {partido.comentario && (
-                          <span className="text-xs italic opacity-75">
-                            ({partido.comentario})
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Botón de acción para cargar o editar resultado, solo si el usuario puede editar y ambos equipos están definidos */}
-                      {puedeEditar && equiposListos && (
-                        <button
-                          type="button"
-                          onClick={() => onSeleccionarPartido(partido)}
-                          className="rounded-lg border px-3 py-1.5 text-xs font-medium hover:bg-black/5"
-                        >
-                          {jugado ? "Editar resultado" : "Cargar resultado"}
-                        </button>
+                    <div key={seccion.clave} className="space-y-2">
+                      {mostrarSubtituloGrupo && (
+                        <h4 className="text-xs font-semibold uppercase tracking-wider opacity-80">
+                          {seccion.titulo}
+                        </h4>
                       )}
+
+                      <div className="divide-y rounded-lg border">
+                        {seccion.partidos.map((partido) => {
+                          const jugado = esPartidoJugado(partido);
+                          const idA = obtenerIdEquipo("A", partido);
+                          const idB = obtenerIdEquipo("B", partido);
+                          const equiposListos = idA !== null && idB !== null;
+                          const nombreA =
+                            partido.equipoA?.nombre ?? `Equipo #${idA ?? "-"}`;
+                          const nombreB =
+                            partido.equipoB?.nombre ?? `Equipo #${idB ?? "-"}`;
+
+                          return (
+                            <div
+                              key={partido.id}
+                              className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
+                            >
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span
+                                  className={
+                                    partido.ganadorId === partido.equipoAId &&
+                                    partido.equipoAId !== null
+                                      ? "font-bold"
+                                      : undefined
+                                  }
+                                >
+                                  {nombreA}
+                                </span>
+
+                                <span className="rounded bg-black/5 px-2 py-0.5 text-xs font-semibold">
+                                  {partido.resultadoA !== null &&
+                                  partido.resultadoB !== null
+                                    ? `${partido.resultadoA} - ${partido.resultadoB}`
+                                    : "vs"}
+                                </span>
+
+                                <span
+                                  className={
+                                    partido.ganadorId === partido.equipoBId &&
+                                    partido.equipoBId !== null
+                                      ? "font-bold"
+                                      : undefined
+                                  }
+                                >
+                                  {nombreB}
+                                </span>
+
+                                {jugado ? (
+                                  <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-medium text-emerald-700">
+                                    {partido.ganadorId === null
+                                      ? "Empate"
+                                      : "Jugado"}
+                                  </span>
+                                ) : (
+                                  <span className="rounded-full bg-black/5 px-2 py-0.5 text-xs opacity-70">
+                                    Pendiente
+                                  </span>
+                                )}
+
+                                {partido.comentario && (
+                                  <span className="text-xs italic opacity-75">
+                                    ({partido.comentario})
+                                  </span>
+                                )}
+                              </div>
+
+                              {puedeEditar && equiposListos && (
+                                <button
+                                  type="button"
+                                  onClick={() => onSeleccionarPartido(partido)}
+                                  className="rounded-lg border px-3 py-1.5 text-xs font-medium hover:bg-black/5"
+                                >
+                                  {jugado
+                                    ? "Editar resultado"
+                                    : "Cargar resultado"}
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
                   );
                 })}

@@ -10,6 +10,7 @@ import {
   type FormularioResultadoInput,
   type ModoCargaResultado,
 } from "../validators/enfrentamiento.validator";
+import { getErrorMessage } from "@utils/mapBackendFieldErrors";
 
 // Parámetros que recibe el hook para gestionar un enfrentamiento en el modal
 export interface UseFormularioResultadoParams {
@@ -21,6 +22,23 @@ export interface UseFormularioResultadoParams {
     payload: CargarResultadoDTO,
   ) => Promise<void> | void;
 }
+
+const normalizarIdEquipo = (id: unknown): number | null =>
+  typeof id === "number" && Number.isInteger(id) && id > 0 ? id : null;
+
+/**
+ * Obtiene el ID válido del equipo X priorizando `equipoXId` y cayendo en
+ * `equipoX?.id`, ya que el listado de enfrentamientos suele traer el ID dentro
+ * del objeto `equipoX`.
+ */
+
+export const obtenerIdEquipo = (
+  equipo: "A" | "B",
+  partido: Enfrentamiento,
+): number | null =>
+  normalizarIdEquipo(
+    partido[`equipo${equipo}Id`] ?? partido[`equipo${equipo}`]?.id ?? null,
+  );
 
 // Estado inicial vacío cuando no hay enfrentamiento seleccionado
 const ESTADO_VACIO: FormularioResultadoInput = {
@@ -90,6 +108,21 @@ export function useFormularioResultado({
     enfrentamiento ? estadoInicialDe(enfrentamiento, modo) : ESTADO_VACIO,
   );
   const [errores, setErrores] = useState<Record<string, string>>({});
+  const [confirmado, setConfirmado] = useState(false);
+
+  const idEquipoA = enfrentamiento
+    ? obtenerIdEquipo("A", enfrentamiento)
+    : null;
+  const idEquipoB = enfrentamiento
+    ? obtenerIdEquipo("B", enfrentamiento)
+    : null;
+
+  const nombreA = enfrentamiento
+    ? (enfrentamiento.equipoA?.nombre ?? `Equipo #${idEquipoA ?? "-"}`)
+    : "";
+  const nombreB = enfrentamiento
+    ? (enfrentamiento.equipoB?.nombre ?? `Equipo #${idEquipoB ?? "-"}`)
+    : "";
 
   // Memoriza el contexto de validación según el partido activo, modo y sistema de puntuación
   const contexto = useMemo(() => {
@@ -98,8 +131,8 @@ export function useFormularioResultado({
     }
     return {
       modo,
-      equipoAId: enfrentamiento.equipoAId ?? 0,
-      equipoBId: enfrentamiento.equipoBId ?? 0,
+      equipoAId: idEquipoA,
+      equipoBId: idEquipoB,
       sistemaPuntuacion,
     };
   }, [enfrentamiento, modo, sistemaPuntuacion]);
@@ -108,21 +141,88 @@ export function useFormularioResultado({
   const permiteEmpate =
     modo === "puntos" && sistemaPuntuacion !== "ganada_perdida";
 
-  const setResultado = (resultado: FormularioResultadoInput["resultado"]) => {
-    setForm((prev) => ({ ...prev, resultado }));
+  const tieneMarcador =
+    form.marcadorA.trim() !== "" && form.marcadorB.trim() !== "";
+
+  const textoResultado = useMemo(() => {
+    if (modo === "ida_serie") {
+      return "Marcador de ida (avance pendiente para la vuelta)";
+    }
+    if (form.resultado === "equipoA") {
+      return modo === "eliminacion"
+        ? `Avanza: ${nombreA}`
+        : `Ganador: ${nombreA}`;
+    }
+    if (form.resultado === "equipoB") {
+      return modo === "eliminacion"
+        ? `Avanza: ${nombreB}`
+        : `Ganador: ${nombreB}`;
+    }
+    if (form.resultado === "empate") {
+      return "Empate";
+    }
+    return "Sin seleccionar";
+  }, [modo, form.resultado, nombreA, nombreB]);
+
+  const avisoMarcador = useMemo(() => {
+    if (!tieneMarcador) {
+      return null;
+    }
+    const numA = Number(form.marcadorA.trim());
+    const numB = Number(form.marcadorB.trim());
+    if (!Number.isInteger(numA) || !Number.isInteger(numB)) {
+      return null;
+    }
+
+    if (form.resultado === "empate" && numA !== numB) {
+      return `Marcás empate pero el marcador es ${numA} - ${numB}. ¿Es correcto?`;
+    }
+    if (form.resultado === "equipoA" && numA < numB) {
+      return `${nombreB} figura con más puntos que ${nombreA}; ¿es correcto?`;
+    }
+    if (form.resultado === "equipoB" && numB < numA) {
+      return `${nombreA} figura con más puntos que ${nombreB}; ¿es correcto?`;
+    }
+    return null;
+  }, [
+    tieneMarcador,
+    form.resultado,
+    form.marcadorA,
+    form.marcadorB,
+    nombreA,
+    nombreB,
+  ]);
+
+  // Si el usuario cambia cualquier campo del formulario, exigimos revisar nuevamente
+  // el resumen de confirmación antes de enviar.
+  const actualizarCampo = <K extends keyof FormularioResultadoInput>(
+    campo: K,
+    valor: FormularioResultadoInput[K],
+  ) => {
+    setForm((prev) => ({ ...prev, [campo]: valor }));
+    setConfirmado(false);
+    setErrores((prev) => {
+      if (!prev[campo] && !prev.general) {
+        return prev;
+      }
+      const copia = { ...prev };
+      delete copia[campo];
+      delete copia.general;
+      return copia;
+    });
   };
 
-  const setMarcadorA = (marcadorA: string) => {
-    setForm((prev) => ({ ...prev, marcadorA }));
-  };
+  const setResultado = (resultado: FormularioResultadoInput["resultado"]) =>
+    actualizarCampo("resultado", resultado);
 
-  const setMarcadorB = (marcadorB: string) => {
-    setForm((prev) => ({ ...prev, marcadorB }));
-  };
+  const setMarcadorA = (marcadorA: string) =>
+    actualizarCampo("marcadorA", marcadorA);
 
-  const setComentario = (comentario: string) => {
-    setForm((prev) => ({ ...prev, comentario }));
-  };
+  const setMarcadorB = (marcadorB: string) =>
+    actualizarCampo("marcadorB", marcadorB);
+
+  const setComentario = (comentario: string) =>
+    actualizarCampo("comentario", comentario);
 
   // Valida el formulario con Zod; si es válido, limpia errores y delega el guardado a `onGuardar`
   const handleSubmit = async (e: FormEvent) => {
@@ -147,15 +247,34 @@ export function useFormularioResultado({
       return;
     }
 
+    // Primer clic con datos válidos: muestra/habilita el resumen para revisión final.
+    if (!confirmado) {
+      setErrores({});
+      setConfirmado(true);
+      return;
+    }
+
     setErrores({});
     const dto = mapearFormularioAResultadoDTO(form, contexto);
-    await onGuardar(enfrentamiento.id, dto);
+    try {
+      await onGuardar(enfrentamiento.id, dto);
+    } catch (err) {
+      setErrores({
+        general: getErrorMessage(err, "Error al intentar cargar el resultado."),
+      });
+    }
   };
 
   return {
     form,
     errores,
+    confirmado,
     permiteEmpate,
+    nombreA,
+    nombreB,
+    tieneMarcador,
+    textoResultado,
+    avisoMarcador,
     setResultado,
     setMarcadorA,
     setMarcadorB,
