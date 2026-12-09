@@ -124,13 +124,21 @@ export function useGestionTorneo(torneoId: number) {
   } | null>(null);
 
   // Calcula si quedan partidos sin resolver en una fase activa para bloquear/habilitar el cierre
+  // Mientras las consultas de partidos o bracket están cargando o fallaron,
+  // se asume `true` para no habilitar el cierre con datos incompletos o ausentes.
   const hayPartidosPendientes = useMemo(() => {
     if (!esFaseActiva) {
       return false;
     }
-    // Fases de puntos: un partido está pendiente si no tiene `ganadorId` ni marcador completo
     if (!esEliminacion) {
-      const partidos = enfrentamientosQuery.data?.enfrentamientos ?? [];
+      if (
+        enfrentamientosQuery.isLoading ||
+        enfrentamientosQuery.isError ||
+        !enfrentamientosQuery.data
+      ) {
+        return true;
+      }
+      const partidos = enfrentamientosQuery.data.enfrentamientos ?? [];
       return partidos.some(
         (p) =>
           !(
@@ -139,11 +147,11 @@ export function useGestionTorneo(torneoId: number) {
           ),
       );
     }
-    // Fases de eliminación: depende de si el bracket es a partido único o ida y vuelta
-    const bracket = bracketQuery.data;
-    if (!bracket) {
-      return false;
+
+    if (bracketQuery.isLoading || bracketQuery.isError || !bracketQuery.data) {
+      return true;
     }
+    const bracket = bracketQuery.data;
     if (!bracket.idaYVuelta) {
       return bracket.rondas.some((r) =>
         r.partidos.some((p) => !p.esBye && p.ganadorId === null),
@@ -156,7 +164,11 @@ export function useGestionTorneo(torneoId: number) {
   }, [
     esFaseActiva,
     esEliminacion,
-    enfrentamientosQuery.data?.enfrentamientos,
+    enfrentamientosQuery.isLoading,
+    enfrentamientosQuery.isError,
+    enfrentamientosQuery.data,
+    bracketQuery.isLoading,
+    bracketQuery.isError,
     bracketQuery.data,
   ]);
 

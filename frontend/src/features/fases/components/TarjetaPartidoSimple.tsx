@@ -32,72 +32,85 @@ export function TarjetaPartidoSimple({
     partido.equipoA?.id !== undefined &&
     partido.equipoB?.id !== undefined;
 
+  const ganaA =
+    partido.ganadorId !== null && partido.ganadorId === partido.equipoA?.id;
+  const ganaB =
+    partido.ganadorId !== null && partido.ganadorId === partido.equipoB?.id;
+
   return (
-    <div className="rounded-lg border p-3 text-sm">
-      {/* Cabecera: número de cruce en la ronda y etiqueta de BYE si aplica */}
-      <div className="mb-1 flex items-center justify-between text-xs opacity-65">
+    <div className="space-y-1.5">
+      {/* Etiqueta externa sutil igual que R16 · Game 1 */}
+      <div className="flex items-center justify-between px-0.5 text-[11px] opacity-65">
         <span>Cruce #{partido.numeroEnRonda}</span>
         {partido.esBye && (
-          <span className="font-semibold">Pase directo (BYE)</span>
+          <span className="font-semibold text-amber-400">BYE</span>
         )}
       </div>
 
-      {/* Marcadores de ambos participantes; se resalta en negrita quien figura como `ganadorId` */}
-      <div className="space-y-1">
-        <div className="flex items-center justify-between gap-2">
+      {/* Caja compacta dividida en dos celdas con columna de marcador a la derecha */}
+      <div className="overflow-hidden rounded-md border border-white/25 bg-white/3 text-sm shadow-sm">
+        {/* Fila Equipo A */}
+        <div
+          className={`flex items-stretch justify-between border-b border-white/15 ${
+            ganaA ? "bg-emerald-500/15 font-semibold" : ""
+          }`}
+        >
           <span
-            className={
-              partido.ganadorId !== null &&
-              partido.ganadorId === partido.equipoA?.id
-                ? "font-bold"
-                : undefined
-            }
+            className={`truncate px-3 py-2 ${
+              !partido.equipoA ? "italic opacity-55" : ""
+            }`}
+            title={nombreA}
           >
             {nombreA}
           </span>
-          <span className="font-mono text-xs">
+          <span className="flex w-10 shrink-0 items-center justify-center border-l border-white/15 font-mono text-xs">
             {partido.resultadoA !== null ? partido.resultadoA : "-"}
           </span>
         </div>
 
-        <div className="flex items-center justify-between gap-2">
+        {/* Fila Equipo B */}
+        <div
+          className={`flex items-stretch justify-between ${
+            ganaB ? "bg-emerald-500/15 font-semibold" : ""
+          }`}
+        >
           <span
-            className={
-              partido.ganadorId !== null &&
-              partido.ganadorId === partido.equipoB?.id
-                ? "font-bold"
-                : undefined
-            }
+            className={`truncate px-3 py-2 ${
+              !partido.equipoB ? "italic opacity-55" : ""
+            }`}
+            title={nombreB}
           >
             {nombreB}
           </span>
-          <span className="font-mono text-xs">
+          <span className="flex w-10 shrink-0 items-center justify-center border-l border-white/15 font-mono text-xs">
             {partido.resultadoB !== null ? partido.resultadoB : "-"}
           </span>
         </div>
-      </div>
 
-      {/* Botón: adapta el `PartidoBracketItem` a `Enfrentamiento` y abre el flujo en modo "eliminacion" */}
-      {puedeEditar && equiposListos && (
-        <button
-          type="button"
-          onClick={() =>
-            onSeleccionar(
-              aEnfrentamientoDesdeBracket(
-                partido,
-                faseId,
-                instancia,
-                false,
-                null,
-              ),
-              "eliminacion",
-            )
-          }
-          className="mt-3 w-full rounded-lg border px-2.5 py-1.5 text-xs font-medium hover:bg-black/5"
-        >
-          {partido.ganadorId !== null ? "Editar resultado" : "Cargar resultado"}
-        </button>
-      )}
+        {/* Barra de acción discreta integrada abajo cuando corresponde editar */}
+        {puedeEditar && equiposListos && (
+          <button
+            type="button"
+            onClick={() =>
+              onSeleccionar(
+                aEnfrentamientoDesdeBracket(
+                  partido,
+                  faseId,
+                  instancia,
+                  false,
+                  null,
+                ),
+                "eliminacion",
+              )
+            }
+            className="w-full border-t border-white/15 bg-white/4 px-3 py-1.5 text-center text-xs font-medium transition hover:bg-white/10"
+          >
+            {partido.ganadorId !== null
+              ? "Editar resultado"
+              : "Cargar resultado"}
+          </button>
+        )}
+      </div>
     </div>
   );
 }

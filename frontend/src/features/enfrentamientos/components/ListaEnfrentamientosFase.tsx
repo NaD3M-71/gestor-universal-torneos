@@ -55,12 +55,12 @@ export function ListaEnfrentamientosFase({
       <div className="flex flex-wrap items-center gap-2">
         {instanciasDisponibles.length > 1 && (
           <select
-            aria-label="Filtrar por instancia o fecha"
+            aria-label="Filtrar por fecha"
             value={instanciaSeleccionada}
             onChange={(e) => setInstanciaSeleccionada(e.target.value)}
             className="rounded-lg border bg-white px-3 py-1.5 text-xs font-medium text-gray-900"
           >
-            <option value="todas">Todas las fechas / instancias</option>
+            <option value="todas">Todas las fechas</option>
             {instanciasDisponibles.map((op) => (
               <option key={op.valor} value={op.valor}>
                 {op.etiqueta}

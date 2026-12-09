@@ -235,6 +235,7 @@ export function GestionTorneoView({
           hayPartidosPendientes={hayPartidosPendientes}
           datosEmpates={empatesQuery.data}
           cargandoEmpates={empatesQuery.isLoading}
+          errorEmpates={empatesQuery.isError}
           resolviendoDesempate={resolviendoDesempate}
           cerrandoFase={cerrandoFase}
           esUltimaFase={esUltimaFase}

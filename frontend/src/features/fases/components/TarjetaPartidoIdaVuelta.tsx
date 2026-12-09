@@ -41,100 +41,151 @@ export function TarjetaPartidoIdaVuelta({
     cruce.vuelta.equipoA?.id !== undefined &&
     cruce.vuelta.equipoB?.id !== undefined;
 
+  const nombreA = cruce.ida.equipoA?.nombre ?? "Por definir";
+  const nombreB = cruce.ida.equipoB?.nombre ?? (esBye ? "BYE" : "Por definir");
+
+  const ganaA =
+    cruce.ganadorId !== null && cruce.ganadorId === cruce.ida.equipoA?.id;
+  const ganaB =
+    cruce.ganadorId !== null && cruce.ganadorId === cruce.ida.equipoB?.id;
+
   return (
-    <div className="space-y-2 rounded-lg border p-3 text-sm">
-      {/* Cabecera de la serie: muestra estado BYE, equipo que avanza o "Pendiente" */}
-      <div className="flex items-center justify-between text-xs">
-        <span className="font-medium">Serie #{cruce.numeroEnRonda}</span>
+    <div className="space-y-1.5">
+      {/* Cabecera externa sutil */}
+      <div className="flex items-center justify-between gap-2 px-0.5 text-[11px] opacity-70">
+        <span>Serie #{cruce.numeroEnRonda}</span>
         {esBye ? (
-          <span className="font-semibold">Pase directo (BYE)</span>
+          <span className="font-semibold text-amber-400">BYE</span>
         ) : cruce.ganadorId !== null ? (
-          <span className="font-semibold text-emerald-700">
+          <span className="truncate font-semibold text-emerald-400">
             Avanza: {obtenerNombreGanadorSerie(cruce)}
           </span>
         ) : (
-          <span className="opacity-65">Pendiente</span>
+          <span>Pendiente</span>
         )}
       </div>
 
-      {/* Bloque del partido de Ida: se abre en modo "ida_serie" */}
-      <div className="rounded bg-black/5 p-2 text-xs">
-        <div className="flex items-center justify-between gap-2">
-          <span>
-            <strong>Ida:</strong> {cruce.ida.equipoA?.nombre ?? "Por definir"}{" "}
-            vs {cruce.ida.equipoB?.nombre ?? (esBye ? "BYE" : "Por definir")}
-          </span>
-          <span className="font-mono font-semibold">
-            {formatearMarcador(cruce.ida.resultadoA, cruce.ida.resultadoB)}
-          </span>
-        </div>
-
-        {puedeEditar && idaLista && (
-          <button
-            type="button"
-            onClick={() =>
-              onSeleccionar(
-                aEnfrentamientoDesdeBracket(
-                  cruce.ida,
-                  faseId,
-                  `${instancia}_ida`,
-                  true,
-                  null,
-                ),
-                "ida_serie",
-              )
-            }
-            className="mt-2 rounded border bg-white px-2 py-1 text-xs font-medium hover:bg-gray-50"
+      {/* Caja compacta de la serie con columnas de Ida y Vuelta */}
+      <div className="overflow-hidden rounded-md border border-white/25 bg-white/3 text-sm shadow-sm">
+        {/* Fila Equipo A */}
+        <div
+          className={`flex items-stretch justify-between border-b border-white/15 ${
+            ganaA ? "bg-emerald-500/15 font-semibold" : ""
+          }`}
+        >
+          <span
+            className={`truncate px-3 py-2 ${
+              !cruce.ida.equipoA ? "italic opacity-55" : ""
+            }`}
+            title={nombreA}
           >
-            {cruce.ida.resultadoA !== null
-              ? "Editar marcador ida"
-              : "Cargar marcador ida"}
-          </button>
+            {nombreA}
+          </span>
+          <div className="flex shrink-0 font-mono text-xs">
+            <span
+              title="Marcador Ida"
+              className="flex w-9 items-center justify-center border-l border-white/15"
+            >
+              {cruce.ida.resultadoA !== null ? cruce.ida.resultadoA : "-"}
+            </span>
+            {!esBye && (
+              <span
+                title="Marcador Vuelta"
+                className="flex w-9 items-center justify-center border-l border-white/15 bg-white/2"
+              >
+                {cruce.vuelta?.resultadoB !== null &&
+                cruce.vuelta?.resultadoB !== undefined
+                  ? cruce.vuelta.resultadoB
+                  : "-"}
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Fila Equipo B */}
+        <div
+          className={`flex items-stretch justify-between ${
+            ganaB ? "bg-emerald-500/15 font-semibold" : ""
+          }`}
+        >
+          <span
+            className={`truncate px-3 py-2 ${
+              !cruce.ida.equipoB ? "italic opacity-55" : ""
+            }`}
+            title={nombreB}
+          >
+            {nombreB}
+          </span>
+          <div className="flex shrink-0 font-mono text-xs">
+            <span
+              title="Marcador Ida"
+              className="flex w-9 items-center justify-center border-l border-white/15"
+            >
+              {cruce.ida.resultadoB !== null ? cruce.ida.resultadoB : "-"}
+            </span>
+            {!esBye && (
+              <span
+                title="Marcador Vuelta"
+                className="flex w-9 items-center justify-center border-l border-white/15 bg-white/2"
+              >
+                {cruce.vuelta?.resultadoA !== null &&
+                cruce.vuelta?.resultadoA !== undefined
+                  ? cruce.vuelta.resultadoA
+                  : "-"}
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Acciones compactas de Ida y Vuelta cuando corresponde editar */}
+        {puedeEditar && (idaLista || vueltaLista) && (
+          <div className="grid grid-cols-2 divide-x divide-white/15 border-t border-white/15 bg-white/4 text-xs">
+            {idaLista && (
+              <button
+                type="button"
+                onClick={() =>
+                  onSeleccionar(
+                    aEnfrentamientoDesdeBracket(
+                      cruce.ida,
+                      faseId,
+                      `${instancia}_ida`,
+                      true,
+                      null,
+                    ),
+                    "ida_serie",
+                  )
+                }
+                className="px-2 py-1.5 font-medium transition hover:bg-white/10"
+              >
+                {cruce.ida.resultadoA !== null
+                  ? `Ida (${formatearMarcador(cruce.ida.resultadoA, cruce.ida.resultadoB)})`
+                  : "Cargar ida"}
+              </button>
+            )}
+
+            {vueltaLista && (
+              <button
+                type="button"
+                onClick={() =>
+                  onSeleccionar(
+                    aEnfrentamientoDesdeBracket(
+                      cruce.vuelta!,
+                      faseId,
+                      `${instancia}_vuelta`,
+                      false,
+                      cruce.ida.id,
+                    ),
+                    "eliminacion",
+                  )
+                }
+                className="px-2 py-1.5 font-medium transition hover:bg-white/10"
+              >
+                {cruce.ganadorId !== null ? "Editar vuelta" : "Cargar vuelta"}
+              </button>
+            )}
+          </div>
         )}
       </div>
-
-      {/*BLoque del partido de vuelta: se abre en modo "eliminacion" vinculando `vueltaDeId` */}
-      {!esBye && cruce.vuelta !== null && (
-        <div className="rounded bg-black/5 p-2 text-xs">
-          <div className="flex items-center justify-between gap-2">
-            <span>
-              <strong>Vuelta:</strong>{" "}
-              {cruce.vuelta.equipoA?.nombre ?? "Por definir"} vs{" "}
-              {cruce.vuelta.equipoB?.nombre ?? "Por definir"}
-            </span>
-            <span className="font-mono font-semibold">
-              {formatearMarcador(
-                cruce.vuelta.resultadoA,
-                cruce.vuelta.resultadoB,
-                "Cargado",
-              )}
-            </span>
-          </div>
-
-          {puedeEditar && vueltaLista && (
-            <button
-              type="button"
-              onClick={() =>
-                onSeleccionar(
-                  aEnfrentamientoDesdeBracket(
-                    cruce.vuelta!,
-                    faseId,
-                    `${instancia}_vuelta`,
-                    false,
-                    cruce.ida.id,
-                  ),
-                  "eliminacion",
-                )
-              }
-              className="mt-2 rounded border bg-white px-2 py-1 text-xs font-medium hover:bg-gray-50"
-            >
-              {cruce.ganadorId !== null
-                ? "Editar avance de vuelta"
-                : "Definir avance en vuelta"}
-            </button>
-          )}
-        </div>
-      )}
     </div>
   );
 }

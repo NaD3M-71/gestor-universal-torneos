@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type {
   EmpateRelevante,
   FilaPosicion,
@@ -8,6 +8,7 @@ import {
   crearDesempateSchema,
   mapearFormularioADesempateDTO,
 } from "../validators/desempate.validator";
+import { getErrorMessage } from "@utils/mapBackendFieldErrors";
 
 /**
  * Hook que encapsula el estado y la lógica de interacción para resolver un
@@ -26,6 +27,8 @@ export function useFormularioDesempate(
   );
   const [comentario, setComentario] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [enviandoLocal, setEnviandoLocal] = useState(false);
+  const enviandoRef = useRef(false);
 
   // Diccionario rápido por `equipoId` para consultar nombre, diferencia de gol, etc sin buscar en el arreglo en cada render
   const mapaEquipos = useMemo(
@@ -46,6 +49,7 @@ export function useFormularioDesempate(
     if (destino < 0 || destino >= ordenIds.length) {
       return;
     }
+    setError(null);
     setOrdenIds((prev) => {
       const copia = [...prev];
       const temp = copia[posicionActual]!;
@@ -59,6 +63,10 @@ export function useFormularioDesempate(
    * Valida el orden y comentario con Zod; si pasa, limpia errores locales y delega el envío del DTO a `onGuardar`
    */
   const handleConfirmar = async () => {
+    if (enviandoRef.current || enviandoLocal) {
+      return;
+    }
+
     //Genera el esquema Zod pasando los IDs esperados del empate
     //para exigir que orden sea una permutación exacta de esos equipos.
     const schema = crearDesempateSchema(
@@ -73,16 +81,34 @@ export function useFormularioDesempate(
       return;
     }
 
+    enviandoRef.current = true;
     setError(null);
-    const dto = mapearFormularioADesempateDTO({ orden: ordenIds, comentario });
-    await onGuardar(dto);
-  };
+    setEnviandoLocal(true);
 
+    try {
+      const dto = mapearFormularioADesempateDTO({
+        orden: ordenIds,
+        comentario,
+      });
+      await onGuardar(dto);
+    } catch (err) {
+      setError(
+        getErrorMessage(
+          err,
+          "No se pudo guardar el orden de desempate. Intentá de nuevo.",
+        ),
+      );
+    } finally {
+      enviandoRef.current = false;
+      setEnviandoLocal(false);
+    }
+  };
   return {
     ordenIds,
     mapaEquipos,
     comentario,
     error,
+    enviandoLocal,
     setComentario,
     mover,
     handleConfirmar,

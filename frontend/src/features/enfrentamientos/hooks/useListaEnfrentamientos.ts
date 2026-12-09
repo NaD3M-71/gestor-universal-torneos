@@ -114,52 +114,96 @@ export interface GrupoFechaEnfrentamientos {
  * por grupo) para facilitar la carga jornada a jornada.
  */
 export function useListaEnfrentamientos(enfrentamientos: Enfrentamiento[]) {
-  // "todas" indica que no se restringe por fecha o instancia
-  const [instanciaSeleccionada, setInstanciaSeleccionada] =
-    useState<string>("todas");
+  // Por defecto mostramos `"pendientes"` para agilizar la carga de resultados de la jornada
   const [filtroEstado, setFiltroEstado] =
-    useState<FiltroEstadoPartido>("todos");
+    useState<FiltroEstadoPartido>("pendientes");
 
-  // Opciones del selector agrupadas por fecha en orden cronológico.
-  const instanciasDisponibles = useMemo(() => {
-    const vistas = new Map<
+  // Recorre los enfrentamientos una sola vez para obtener:
+  // 1) Las fechas únicas ordenadas cronológicamente para el `<select>`.
+  // 2) `fechaActualClave`: primera fecha que tenga al menos un partido sin jugar.
+  // 3) `firmaLista`: identificador del lote actual de partidos (cambia al cambiar de fase o recargar).
+  const { fechasDisponibles, fechaActualClave, firmaLista } = useMemo(() => {
+    const mapaFechas = new Map<
       string,
       {
         valor: string;
         etiqueta: string;
         ordenFecha: number;
-        ordenGrupo: number;
+        tienePendientes: boolean;
       }
     >();
 
+    const ids: number[] = [];
+
     for (const partido of enfrentamientos) {
-      const clave = partido.instancia ?? "general";
-      if (!vistas.has(clave)) {
-        const info = parsearInstancia(partido.instancia);
-        vistas.set(clave, {
-          valor: clave,
-          etiqueta: formatearInstanciaEnfrentamiento(partido.instancia),
+      ids.push(partido.id);
+      const info = parsearInstancia(partido.instancia);
+      const jugado = esPartidoJugado(partido);
+      const actual = mapaFechas.get(info.claveFecha);
+
+      if (!actual) {
+        mapaFechas.set(info.claveFecha, {
+          valor: info.claveFecha,
+          etiqueta: info.etiquetaFecha,
           ordenFecha: info.ordenFecha,
-          ordenGrupo: info.ordenGrupo,
+          tienePendientes: !jugado,
         });
+      } else if (!jugado) {
+        // Si cualquier partido de esa fecha sigue pendiente, marcamos la fecha como activa/pendiente
+        actual.tienePendientes = true;
       }
     }
 
-    return [...vistas.values()]
-      .sort(
-        (a, b) => a.ordenFecha - b.ordenFecha || a.ordenGrupo - b.ordenGrupo,
-      )
-      .map(({ valor, etiqueta }) => ({ valor, etiqueta }));
+    const ordenadas = [...mapaFechas.values()].sort(
+      (a, b) => a.ordenFecha - b.ordenFecha,
+    );
+
+    const primeraConPendientes = ordenadas.find((f) => f.tienePendientes);
+    const fechaActual =
+      primeraConPendientes?.valor ??
+      ordenadas[ordenadas.length - 1]?.valor ??
+      "todas";
+
+    return {
+      fechasDisponibles: ordenadas.map(({ valor, etiqueta }) => ({
+        valor,
+        etiqueta,
+      })),
+      fechaActualClave: fechaActual,
+      firmaLista: ids.join(","),
+    };
   }, [enfrentamientos]);
 
-  // Filtramos los enfrentamientos: aplica primero el filtro de instancia y luego el de estado (pendientes / jugados)
+  // Guarda la selección manual asociada a la `firmaLista` en la que se eligió.
+  const [seleccionManual, setSeleccionManual] = useState<{
+    firma: string;
+    valor: string;
+  } | null>(null);
+
+  const setInstanciaSeleccionada = (valor: string) => {
+    setSeleccionManual({ firma: firmaLista, valor });
+  };
+
+  // Resuelve qué fecha aplicar: si no hubo elección manual para esta lista de partidos,
+  // cae automáticamente en `fechaActualClave`.
+  const instanciaEfectiva = useMemo(() => {
+    if (!seleccionManual || seleccionManual.firma !== firmaLista) {
+      return fechaActualClave;
+    }
+    if (seleccionManual.valor === "todas") {
+      return "todas";
+    }
+    const existeEnFechas = fechasDisponibles.some(
+      (f) => f.valor === seleccionManual.valor,
+    );
+    return existeEnFechas ? seleccionManual.valor : fechaActualClave;
+  }, [seleccionManual, firmaLista, fechaActualClave, fechasDisponibles]);
+
+  // Filtra primero por fecha (abarcando todos los grupos de esa fecha) y luego por estado
   const enfrentamientosFiltrados = useMemo(() => {
     return enfrentamientos.filter((partido) => {
-      const claveInstancia = partido.instancia ?? "general";
-      if (
-        instanciaSeleccionada !== "todas" &&
-        claveInstancia !== instanciaSeleccionada
-      ) {
+      const claveFecha = parsearInstancia(partido.instancia).claveFecha;
+      if (instanciaEfectiva !== "todas" && claveFecha !== instanciaEfectiva) {
         return false;
       }
 
@@ -173,7 +217,7 @@ export function useListaEnfrentamientos(enfrentamientos: Enfrentamiento[]) {
 
       return true;
     });
-  }, [enfrentamientos, instanciaSeleccionada, filtroEstado]);
+  }, [enfrentamientos, instanciaEfectiva, filtroEstado]);
 
   // Agrupa primero por Fecha (en orden cronológico) y dentro de cada Fecha
   // por Grupo (Grupo 1, Grupo 2, ...).
@@ -242,11 +286,11 @@ export function useListaEnfrentamientos(enfrentamientos: Enfrentamiento[]) {
   }, [enfrentamientosFiltrados]);
 
   return {
-    instanciaSeleccionada,
+    instanciaSeleccionada: instanciaEfectiva,
     setInstanciaSeleccionada,
     filtroEstado,
     setFiltroEstado,
-    instanciasDisponibles,
+    instanciasDisponibles: fechasDisponibles,
     gruposCronologicos,
     totalFiltrados: enfrentamientosFiltrados.length,
   };

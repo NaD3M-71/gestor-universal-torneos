@@ -8,6 +8,7 @@ export interface PanelDesempateYCierreProps {
   hayPartidosPendientes: boolean;
   datosEmpates: EmpatesDeFase | undefined;
   cargandoEmpates?: boolean;
+  errorEmpates?: boolean;
   resolviendoDesempate?: boolean;
   cerrandoFase?: boolean;
   esUltimaFase?: boolean;
@@ -21,6 +22,7 @@ export function PanelDesempateYCierre({
   hayPartidosPendientes,
   datosEmpates,
   cargandoEmpates = false,
+  errorEmpates = false,
   resolviendoDesempate = false,
   cerrandoFase = false,
   esUltimaFase = false,
@@ -35,9 +37,13 @@ export function PanelDesempateYCierre({
   // Las fases de eliminación directa no usan desempates manuales de tabla por puntos
   const empatesPendientes = !esEliminacion ? (datosEmpates?.empates ?? []) : [];
   const hayEmpatesSinResolver = empatesPendientes.length > 0;
+  const empatesNoVerificados =
+    !esEliminacion && (cargandoEmpates || errorEmpates || !datosEmpates);
 
-  // Solo se habilita el cierre si no quedan partidos pendientes ni empates sin resolver
-  const puedeCerrar = !hayPartidosPendientes && !hayEmpatesSinResolver;
+  // Bloquea el cierre si quedan partidos pendientes, no se verificaron los
+  // empates o hay empates relevantes sin resolver.
+  const puedeCerrar =
+    !hayPartidosPendientes && !empatesNoVerificados && !hayEmpatesSinResolver;
 
   return (
     <section className="space-y-4 rounded-xl border p-4">
@@ -51,9 +57,13 @@ export function PanelDesempateYCierre({
           <p className="text-xs opacity-75">
             {hayPartidosPendientes
               ? "Completá todos los resultados pendientes para habilitar el cierre."
-              : hayEmpatesSinResolver
-                ? "Resolvé los empates relevantes antes de cerrar la fase."
-                : "La fase está lista para cerrarse."}
+              : errorEmpates
+                ? "No se pudieron verificar los empates de la fase. Reintentá o recargá."
+                : cargandoEmpates
+                  ? "Verificando empates antes de habilitar el cierre..."
+                  : hayEmpatesSinResolver
+                    ? "Resolvé los empates relevantes antes de cerrar la fase."
+                    : "La fase está lista para cerrarse."}
           </p>
         </div>
 
@@ -76,20 +86,29 @@ export function PanelDesempateYCierre({
         <p className="text-xs opacity-75">Verificando empates relevantes...</p>
       )}
 
-      {/* Renderiza una tarjeta interactiva por cada empate relevante pendiente */}
-      {!hayPartidosPendientes && !esEliminacion && hayEmpatesSinResolver && (
-        <div className="space-y-3">
-          {empatesPendientes.map((empate, idx) => (
-            <TarjetaEmpate
-              key={`${empate.grupo ?? "g"}-${empate.desdePosicion}-${empate.hastaPosicion}-${empate.equipos.map((e) => e.equipoId).join("-")}`}
-              empate={empate}
-              indice={idx}
-              enviando={resolviendoDesempate}
-              onGuardar={onResolverDesempate}
-            />
-          ))}
-        </div>
+      {!esEliminacion && errorEmpates && (
+        <p className="text-xs text-red-600">
+          Ocurrió un error al consultar los empates pendientes de esta fase.
+        </p>
       )}
+
+      {/* Renderiza una tarjeta interactiva por cada empate relevante pendiente */}
+      {!hayPartidosPendientes &&
+        !esEliminacion &&
+        !errorEmpates &&
+        hayEmpatesSinResolver && (
+          <div className="space-y-3">
+            {empatesPendientes.map((empate, idx) => (
+              <TarjetaEmpate
+                key={`${empate.grupo ?? "g"}-${empate.desdePosicion}-${empate.hastaPosicion}-${empate.equipos.map((e) => e.equipoId).join("-")}`}
+                empate={empate}
+                indice={idx}
+                enviando={resolviendoDesempate}
+                onGuardar={onResolverDesempate}
+              />
+            ))}
+          </div>
+        )}
     </section>
   );
 }

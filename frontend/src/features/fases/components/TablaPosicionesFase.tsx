@@ -118,10 +118,12 @@ function SubtablaGrupo({
             {/* `getRowModel().rows` entrega las filas procesadas por la instancia de tabla. */}
             {table.getRowModel().rows.map((row) => {
               const fila = row.original;
+
               // Evalúa si la posición del equipo entra dentro del cupo de clasificación
               const clasifica =
                 lineaDeCorte !== null &&
                 lineaDeCorte !== undefined &&
+                lineaDeCorte > 0 &&
                 fila.posicion <= lineaDeCorte;
 
               return (
