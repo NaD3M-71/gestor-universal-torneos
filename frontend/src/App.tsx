@@ -36,11 +36,11 @@ export default function App() {
                 path="/torneos/:id/editar"
                 element={<EditarTorneoView />}
               />
+              <Route
+                path="/torneos/:id/gestion"
+                element={<GestionTorneoPage />}
+              />
             </Route>
-            <Route
-              path="/torneos/:id/gestion"
-              element={<GestionTorneoPage />}
-            />
           </Route>
         </Routes>
       </BrowserRouter>
