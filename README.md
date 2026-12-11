@@ -12,7 +12,9 @@ Plataforma web liviana, flexible y parametrizable para la creación, administrac
 * **Giuliano Scaglioni** — Legajo N.º 5736
 * **Repositorio oficial:** [NaD3M-71/gestor-universal-torneos](https://github.com/NaD3M-71/gestor-universal-torneos)
 * **Información sobre el proyecto:** [Documentación](https://docs.google.com/document/d/1wcfEi0k6lRXvkXz3U1VIwWug3rMm2PTdA2qAD4PgT-Y/edit?usp=sharing)
-
+* **Documentación del proyecto:** [Documento del TFI](........)
+- **Sistema desplegado:** *(.......)*
+- **Video de presentación:** *(.....)*
 ---
 
 ## 1. Resumen y Propuesta de Valor
@@ -31,11 +33,12 @@ Hay dos tipos de usuario: el **organizador**, que crea el torneo y carga los res
 
 El sistema implementa una **Arquitectura Desacoplada (API REST + SPA)** con el patrón **MVC Distribuido**:
 
-* **Frontend (Vista):** React + TypeScript (Single Page Application, construida con Vite).
-* **Backend (Controlador):** Node.js + Express + TypeScript.
-* **Base de Datos (Modelo):** Motor relacional SQL accedido mediante el ORM Prisma, con restricciones referenciales en cascada y consultas de agregación para las tablas de posiciones. La conexión actual del backend utiliza PostgreSQL.
-* **Autenticación:** JSON Web Tokens (JWT) y cookies para la gestión de sesiones de organizadores.
-* **DevOps:** Contenerización con Docker y Docker Compose; control de versiones en GitHub.
+- **Frontend (Vista):** React + TypeScript + Vite + Tailwind CSS + TanStack Query / TanStack Table.
+- **Backend (Controlador):** Node.js + Express + TypeScript.
+- **Base de Datos (Modelo):** Motor relacional SQL accedido mediante el ORM Prisma, con restricciones referenciales en cascada y consultas de agregación para las tablas de posiciones (PostgreSQL en local y Supabase para entorno de nube/despliegue).
+- **Autenticación:** JSON Web Tokens (JWT) y cookies para la gestión de sesiones de organizadores.
+- **Pruebas y Calidad:** Suites de pruebas automatizadas y control de tipos/linting.
+- **DevOps:** Contenerización con Docker y Docker Compose; control de versiones en GitHub.
 
 ---
 
@@ -79,12 +82,11 @@ El formato Suizo es deseable pero no forma parte del MVP.
 
 ## 5. Documentación
 
-Toda la documentación técnica está en texto plano (Markdown) dentro de la carpeta [`docs/`](docs):
+Toda la documentación técnica está en texto plano (Markdown) dentro de la carpeta [`docs/`](docs), además de los README específicos por feature dentro de `frontend/src/features/`:
 
-* [Estructura de la Base de Datos](docs/estructura-bd-gestor-torneos-giuliano-daniela.md): diagrama entidad-relación, diccionario de datos, decisiones de diseño, especificación de formatos y casos de uso.
-* [Estructura de Módulos](docs/estructura-de-modulos.md): división funcional del sistema en el módulo de Usuarios / Autenticación y el módulo de Torneos.
-
-La carpeta también conserva las versiones en `.docx` y `.pdf` entregadas anteriormente.
+- [Estructura de la Base de Datos](docs/estructura-bd-gestor-torneos-giuliano-daniela.md): diagrama entidad-relación, diccionario de datos, decisiones de diseño, especificación de formatos y casos de uso.
+- [Estructura de Módulos](docs/estructura-de-modulos.md): división funcional del sistema en el módulo de Usuarios / Autenticación y el módulo de Torneos.
+- [Documentación de Vista Pública](frontend/src/features/publico/docs/README.md): alcance, arquitectura y casos de borde de la vista pública de solo lectura (`/torneos/:id/ver`).
 
 ---
 
@@ -98,6 +100,9 @@ gestor-universal-torneos/
 │   ├── migrations/      Scripts SQL de creación de la base de datos y las tablas
 │   └── tests/
 ├── frontend/            SPA (React + TypeScript + Vite)
+│   └── src/
+│       ├── features/    Módulos funcionales (auth, enfrentamientos, equipos, fases, home, publico, torneos)
+│       └── tests/       Pruebas unitarias y de componentes del frontend
 ├── docs/                Documentación del proyecto
 └── docker-compose.yml   Orquestación de backend y frontend
 ```
@@ -132,6 +137,22 @@ src/
 Flujo de una petición: `routes` → `controllers` → `application` → `domain` e `infrastructure`. Los errores se lanzan con `AppError` y el middleware `middlewares/errorHandler.ts` los convierte en una respuesta JSON con el formato `{ "error": { "mensaje": "..." } }`.
 
 Las rutas de la API cuelgan de `/api`. Por ahora existe `GET /api/health`, que indica si el servidor está levantado.
+
+### 6.1. Estructura del Frontend
+
+El frontend está organizado por módulos funcionales (features), recursos compartidos (shared) y pruebas (tests):
+
+
+```text
+src/
+├── features/            Módulos por dominio (auth, enfrentamientos, equipos, fases, home, publico, torneos)
+├── shared/              API client, componentes globales, docs, stores, tests y utils
+├── tests/               Pruebas por feature y helpers de test
+├── App.tsx              Enrutador principal
+├── index.css            Estilos globales y tema Tailwind (@theme)
+├── main.tsx             Punto de entrada
+└── setupTests.ts        Configuración de pruebas
+```
 
 ---
 
@@ -234,8 +255,22 @@ npm run dev
 | `pnpm db:studio` | Abre Prisma Studio para ver y editar datos. |
 | `pnpm db:seed` | Carga datos de prueba (borra los datos existentes). |
 
+
+#### Scripts del frontend
+
+| Script | Qué hace |
+| --- | --- |
+| `pnpm dev` | Levanta el servidor de desarrollo con Vite. |
+| `pnpm build` | Compila TypeScript (tsc -b) y genera el build de producción. |
+| `pnpm lint` | Ejecuta ESLint en el frontend. |
+| `pnpm preview` | Sirve en local el build de producción. |
+| `pnpm test` | Ejecuta las pruebas con Vitest (vitest run). |
+| `pnpm test:watch` | Ejecuta Vitest en modo observación. |
+| `pnpm pnpm test:coverage` | Ejecuta los tests generando reporte de cobertura. |
+
 ---
 
 ## 8. Estado del Proyecto
 
-El proyecto se encuentra en la etapa inicial de desarrollo: están definidos el modelo de datos, la modularización y las reglas de negocio de todos los formatos del MVP, y la estructura base del backend (conexión a la base de datos, servidor Express con manejo de errores y ruta de salud, y capas por módulo) y del frontend.
+El proyecto se encuentra en etapa avanzada de desarrollo: están definidos el modelo de datos, la modularización y las reglas de negocio de todos los formatos del MVP, el backend y el frontend están implementados (incluyendo la vista pública de solo lectura y la unificación visual), y restan ajustes finales de pruebas, documentación, despliegue y preparación de defensa.
+
