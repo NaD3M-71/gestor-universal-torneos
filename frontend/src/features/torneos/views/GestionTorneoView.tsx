@@ -53,20 +53,22 @@ export function GestionTorneoView({
   } = useGestionTorneo(torneoId);
 
   if (cargandoTorneo) {
-    return <div className="p-6 text-sm opacity-75">Cargando torneo...</div>;
+    return (
+      <div className="p-6 text-sm text-neutroClaro/75">Cargando torneo...</div>
+    );
   }
 
   if (errorTorneo || !torneo) {
     return (
       <div className="space-y-3 p-6">
-        <p className="text-sm text-red-600">
+        <p className="text-sm font-medium text-peligro">
           {errorTorneo?.message ?? "No se pudo cargar el torneo."}
         </p>
         {onVolver && (
           <button
             type="button"
             onClick={onVolver}
-            className="rounded-lg border px-4 py-2 text-sm"
+            className="rounded-lg border border-neutroClaro/25 px-4 py-2 text-sm font-medium text-neutroClaro transition hover:bg-neutroClaro/10"
           >
             Volver
           </button>
@@ -83,17 +85,19 @@ export function GestionTorneoView({
     (!hayPartidosPendientes || pestanaActiva === "posiciones");
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 p-6">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b pb-4">
+    <div className="mx-auto max-w-6xl space-y-6 p-6 text-neutroClaro">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-neutroClaro/15 pb-4">
         <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold">{torneo.nombre}</h1>
-            <span className="rounded-full bg-black/10 px-2.5 py-0.5 text-xs font-medium">
-              {torneo.estado}
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold text-neutroClaro">
+              {torneo.nombre}
+            </h1>
+            <span className="rounded-full border border-neutroClaro/20 bg-neutroClaro/10 px-2.5 py-0.5 text-xs font-semibold capitalize text-neutroClaro">
+              {torneo.estado.replaceAll("_", " ")}
             </span>
           </div>
           {torneo.descripcion && (
-            <p className="text-sm opacity-75">{torneo.descripcion}</p>
+            <p className="text-sm text-neutroClaro/75">{torneo.descripcion}</p>
           )}
         </div>
 
@@ -101,7 +105,7 @@ export function GestionTorneoView({
           <button
             type="button"
             onClick={onVolver}
-            className="rounded-lg border px-4 py-2 text-sm font-medium hover:bg-black/5"
+            className="rounded-lg border border-neutroClaro/25 px-4 py-2 text-sm font-medium text-neutroClaro transition hover:bg-neutroClaro/10"
           >
             Volver a torneos
           </button>
@@ -109,11 +113,13 @@ export function GestionTorneoView({
       </header>
 
       {torneo.estado === "finalizado" && torneo.campeon && (
-        <div className="rounded-xl border border-emerald-500/50 bg-emerald-500/10 p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
+        <div className="rounded-xl border border-dorado/60 bg-neutroClaro p-4 text-grafito shadow-sm">
+          <p className="text-xs font-bold uppercase tracking-wider text-azulAcero">
             Torneo finalizado
           </p>
-          <p className="text-lg font-bold">Campeón: {torneo.campeon.nombre}</p>
+          <p className="mt-0.5 text-lg font-bold">
+            🥇 Campeón: {torneo.campeon.nombre}
+          </p>
         </div>
       )}
 
@@ -126,10 +132,10 @@ export function GestionTorneoView({
                 key={fase.id}
                 type="button"
                 onClick={() => setFaseSeleccionadaId(fase.id)}
-                className={`rounded-lg border px-3.5 py-2 text-sm font-medium transition ${
+                className={`rounded-lg border px-3.5 py-2 text-sm font-semibold transition ${
                   seleccionada
-                    ? "border-blue-600 bg-blue-600 text-white"
-                    : "hover:bg-black/5"
+                    ? "border-azulAcero bg-azulAcero text-neutroClaro shadow-xs"
+                    : "border-neutroClaro/20 bg-neutroClaro/5 text-neutroClaro/85 hover:bg-neutroClaro/12"
                 }`}
               >
                 Fase {fase.orden}: {fase.tipo}{" "}
@@ -141,17 +147,19 @@ export function GestionTorneoView({
       )}
 
       {!faseActual ? (
-        <div className="rounded-xl border p-6 text-sm opacity-75">
+        <div className="rounded-xl border border-grafito/15 bg-neutroClaro p-6 text-sm text-grafito/75 shadow-sm">
           Este torneo no tiene fases configuradas.
         </div>
       ) : !faseYaEmpezo ? (
-        <div className="rounded-xl border p-6 text-sm opacity-75">
+        <div className="rounded-xl border border-grafito/15 bg-neutroClaro p-6 text-sm text-grafito/75 shadow-sm">
           Esta fase aún está pendiente: se activará cuando se cierre la fase
           anterior.
         </div>
       ) : esEliminacion ? (
         <section className="space-y-4">
-          <h2 className="text-lg font-bold">Cuadro de eliminación</h2>
+          <h2 className="text-lg font-bold text-neutroClaro">
+            Cuadro de eliminación
+          </h2>
           <CuadroEliminacionFase
             bracket={bracketQuery.data}
             faseId={faseActual.id}
@@ -163,7 +171,7 @@ export function GestionTorneoView({
       ) : (
         <section className="space-y-4">
           {/* Subpestañas para alternar entre carga de partidos y consulta de posiciones */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutroClaro/15 pb-3">
             <div
               className="flex gap-2"
               role="tablist"
@@ -174,10 +182,10 @@ export function GestionTorneoView({
                 role="tab"
                 aria-selected={pestanaActiva === "enfrentamientos"}
                 onClick={() => setPestanaActiva("enfrentamientos")}
-                className={`rounded-lg border px-3.5 py-1.5 text-sm font-medium transition ${
+                className={`rounded-lg border px-3.5 py-1.5 text-sm font-semibold transition ${
                   pestanaActiva === "enfrentamientos"
-                    ? "border-blue-600 bg-blue-600 text-white"
-                    : "hover:bg-black/5"
+                    ? "border-azulAcero bg-azulAcero text-neutroClaro shadow-xs"
+                    : "border-neutroClaro/20 bg-neutroClaro/5 text-neutroClaro/85 hover:bg-neutroClaro/12"
                 }`}
               >
                 Enfrentamientos
@@ -187,10 +195,10 @@ export function GestionTorneoView({
                 role="tab"
                 aria-selected={pestanaActiva === "posiciones"}
                 onClick={() => setPestanaActiva("posiciones")}
-                className={`rounded-lg border px-3.5 py-1.5 text-sm font-medium transition ${
+                className={`rounded-lg border px-3.5 py-1.5 text-sm font-semibold transition ${
                   pestanaActiva === "posiciones"
-                    ? "border-blue-600 bg-blue-600 text-white"
-                    : "hover:bg-black/5"
+                    ? "border-azulAcero bg-azulAcero text-neutroClaro shadow-xs"
+                    : "border-neutroClaro/20 bg-neutroClaro/5 text-neutroClaro/85 hover:bg-neutroClaro/12"
                 }`}
               >
                 Tabla de posiciones
@@ -198,7 +206,7 @@ export function GestionTorneoView({
             </div>
 
             {esFaseActiva && hayPartidosPendientes && (
-              <span className="text-xs opacity-75">
+              <span className="text-xs text-neutroClaro/75">
                 Al completar todos los partidos se habilitarán desempates y
                 cierre de fase.
               </span>

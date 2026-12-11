@@ -34,7 +34,7 @@ export function TarjetaEmpate({
   } = useFormularioDesempate(empate, onGuardar);
 
   return (
-    <div className="space-y-3 rounded-lg border border-amber-500/40 bg-amber-500/5 p-4 text-sm">
+    <div className="space-y-3 rounded-xl border border-dorado/60 bg-dorado/15 p-4 text-sm text-grafito">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-semibold">
           Empate #{indice + 1}
@@ -42,7 +42,7 @@ export function TarjetaEmpate({
           {empate.desdePosicion}° a {empate.hastaPosicion}° ({empate.puntos}{" "}
           pts)
         </span>
-        <span className="text-xs opacity-75">
+        <span className="text-xs text-grafito/75">
           Ordená de arriba (mejor) hacia abajo (peor)
         </span>
       </div>
@@ -55,31 +55,29 @@ export function TarjetaEmpate({
           return (
             <li
               key={equipoId}
-              className="flex items-center justify-between rounded-lg border bg-white px-3 py-2 text-gray-900"
+              className="flex items-center justify-between rounded-lg border border-grafito/15 bg-neutroClaro px-3 py-2 text-grafito"
             >
               <span className="text-sm font-medium">
                 {idx + 1}. {equipo?.nombre ?? `Equipo #${equipoId}`}{" "}
-                <span className="text-xs opacity-65">
+                <span className="text-xs text-grafito/65">
                   (DG {diferencia > 0 ? `+${diferencia}` : diferencia})
                 </span>
               </span>
 
               <div className="flex gap-1">
-                {/* Deshabilita subir si ya está primero (`idx === 0`) o si se está guardando */}
                 <button
                   type="button"
                   disabled={idx === 0 || enviando}
                   onClick={() => mover(idx, -1)}
-                  className="rounded border px-2 py-0.5 text-xs disabled:opacity-40"
+                  className="rounded border border-grafito/20 px-2 py-0.5 text-xs font-semibold transition hover:bg-grafito/5 disabled:opacity-40"
                 >
                   ↑
                 </button>
-                {/* Deshabilita bajar si ya está último (`idx === ordenIds.length - 1`) o enviando */}
                 <button
                   type="button"
                   disabled={idx === ordenIds.length - 1 || enviando}
                   onClick={() => mover(idx, 1)}
-                  className="rounded border px-2 py-0.5 text-xs disabled:opacity-40"
+                  className="rounded border border-grafito/20 px-2 py-0.5 text-xs font-semibold transition hover:bg-grafito/5 disabled:opacity-40"
                 >
                   ↓
                 </button>
@@ -91,7 +89,7 @@ export function TarjetaEmpate({
 
       {/* Cruces entre los equipos empatados para orientar la decisión */}
       {empate.directos.length > 0 && (
-        <div className="text-xs opacity-80">
+        <div className="text-xs text-grafito/80">
           <strong>Cruces directos entre empatados:</strong>{" "}
           {empate.directos
             .map((d) => {
@@ -112,7 +110,7 @@ export function TarjetaEmpate({
       )}
 
       <div>
-        <label className="block text-xs font-medium">
+        <label className="block text-xs font-semibold text-grafito">
           Comentario de desempate (opcional)
         </label>
         <input
@@ -121,19 +119,19 @@ export function TarjetaEmpate({
           value={comentario}
           onChange={(e) => setComentario(e.target.value)}
           placeholder="Ej: Resultado entre sí o fair play"
-          className="mt-1 w-full rounded-lg border bg-white px-3 py-1.5 text-xs text-gray-900"
+          className="mt-1 w-full rounded-lg border border-grafito/20 bg-neutroClaro px-3 py-1.5 text-xs text-grafito"
         />
       </div>
 
       {/* Mensaje de error de validación devuelto por el hook (si existe) */}
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {error && <p className="text-xs font-medium text-peligro">{error}</p>}
 
       {/* Dispara validación Zod + mapeo a DTO + callback `onGuardar` */}
       <button
         type="button"
         disabled={enviando}
         onClick={handleConfirmar}
-        className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-700 disabled:opacity-50"
+        className="rounded-lg bg-azulAcero px-3 py-1.5 text-xs font-semibold text-neutroClaro transition hover:opacity-95 disabled:opacity-50"
       >
         {enviando ? "Aplicando desempate..." : "Guardar orden de desempate"}
       </button>

@@ -46,7 +46,7 @@ export const MisTorneosView: React.FC = () => {
         </button>
       </div>
 
-      <div className="mb-6 flex gap-2 overflow-x-auto border-b border-neutroClaro/15">
+      <div className="mb-6 flex gap-2 overflow-x-auto overflow-y-hidden border-b border-neutroClaro/15">
         {PESTANAS.map((tab) => {
           const activa = pestanaActiva === tab.key;
           return (

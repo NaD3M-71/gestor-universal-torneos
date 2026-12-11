@@ -9,7 +9,7 @@ export interface CuadroEliminacionFaseProps {
   faseId: number;
   puedeEditar?: boolean;
   cargando?: boolean;
-  onSeleccionarPartido: (
+  onSeleccionarPartido?: (
     enfrentamiento: Enfrentamiento,
     modo: ModoCargaResultado,
   ) => void;
@@ -32,7 +32,7 @@ export function CuadroEliminacionFase({
 }: CuadroEliminacionFaseProps) {
   if (cargando) {
     return (
-      <div className="rounded-lg border border-white/15 p-4 text-sm opacity-75">
+      <div className="rounded-xl border border-neutroClaro/15 bg-neutroClaro/5 p-4 text-sm text-neutroClaro/75">
         Cargando cuadro de eliminación...
       </div>
     );
@@ -40,7 +40,7 @@ export function CuadroEliminacionFase({
 
   if (!bracket || bracket.rondas.length === 0) {
     return (
-      <div className="rounded-lg border border-white/15 p-4 text-sm opacity-75">
+      <div className="rounded-xl border border-neutroClaro/15 bg-neutroClaro/5 p-4 text-sm text-neutroClaro/75">
         Todavía no hay cruces generados para esta fase eliminatoria.
       </div>
     );
@@ -61,8 +61,8 @@ export function CuadroEliminacionFase({
                 key={ronda.ronda}
                 className="flex min-w-67.5 flex-1 flex-col"
               >
-                <div className="mb-4 border-b border-white/15 pb-2">
-                  <h4 className="text-xs font-bold uppercase tracking-wider opacity-80">
+                <div className="mb-4 border-b border-neutroClaro/15 pb-2">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-neutroClaro/80">
                     {formatearTituloRonda(ronda.instancia)} · Ida y Vuelta
                   </h4>
                 </div>
@@ -79,7 +79,7 @@ export function CuadroEliminacionFase({
                         {!esPrimeraRonda && (
                           <span
                             aria-hidden="true"
-                            className="pointer-events-none -ml-4 h-px w-4 bg-white/25"
+                            className="pointer-events-none -ml-4 h-px w-4 bg-neutroClaro/25"
                           />
                         )}
 
@@ -97,11 +97,11 @@ export function CuadroEliminacionFase({
                           <>
                             <span
                               aria-hidden="true"
-                              className="pointer-events-none h-px w-4 bg-white/25"
+                              className="pointer-events-none h-px w-4 bg-neutroClaro/25"
                             />
                             <span
                               aria-hidden="true"
-                              className={`pointer-events-none absolute right-0 w-px bg-white/25 ${
+                              className={`pointer-events-none absolute right-0 w-px bg-neutroClaro/25 ${
                                 esParSuperior
                                   ? "top-1/2 h-1/2"
                                   : "bottom-1/2 h-1/2"
@@ -130,8 +130,8 @@ export function CuadroEliminacionFase({
 
           return (
             <div key={ronda.ronda} className="flex min-w-67.5 flex-1 flex-col">
-              <div className="mb-4 border-b border-white/15 pb-2">
-                <h4 className="text-xs font-bold uppercase tracking-wider opacity-80">
+              <div className="mb-4 border-b border-neutroClaro/15 pb-2">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-neutroClaro/80">
                   {formatearTituloRonda(ronda.instancia)}
                 </h4>
               </div>
@@ -148,7 +148,7 @@ export function CuadroEliminacionFase({
                       {!esPrimeraRonda && (
                         <span
                           aria-hidden="true"
-                          className="pointer-events-none -ml-4 h-px w-4 bg-white/25"
+                          className="pointer-events-none -ml-4 h-px w-4 bg-neutroClaro/25"
                         />
                       )}
 
@@ -166,11 +166,11 @@ export function CuadroEliminacionFase({
                         <>
                           <span
                             aria-hidden="true"
-                            className="pointer-events-none h-px w-4 bg-white/25"
+                            className="pointer-events-none h-px w-4 bg-neutroClaro/25"
                           />
                           <span
                             aria-hidden="true"
-                            className={`pointer-events-none absolute right-0 w-px bg-white/25 ${
+                            className={`pointer-events-none absolute right-0 w-px bg-neutroClaro/25 ${
                               esParSuperior
                                 ? "top-1/2 h-1/2"
                                 : "bottom-1/2 h-1/2"

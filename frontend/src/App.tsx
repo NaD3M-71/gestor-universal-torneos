@@ -11,6 +11,7 @@ import {
   EditarTorneoView,
 } from "@features/torneos";
 import { GestionTorneoPage } from "@features/torneos/views/GestionTorneoPage";
+import { FixturePage } from "@features/publico";
 
 function SessionInitializer() {
   useCurrentUserQuery();
@@ -27,6 +28,9 @@ export default function App() {
             <Route path="/" element={<HomeView />} />
             <Route path="/login" element={<LoginView />} />
             <Route path="/registro" element={<RegisterView />} />
+
+            {/* Rutas Públicas de Torneo */}
+            <Route path="/torneos/:id/ver" element={<FixturePage />} />
 
             {/* Rutas Protegidas */}
             <Route element={<ProtectedRoute />}>

@@ -108,21 +108,27 @@ export interface GrupoFechaEnfrentamientos {
   secciones: SeccionFechaGrupo[];
 }
 
+interface UseListaEnfrentamientosOpciones {
+  puedeEditar?: boolean;
+}
+
 /**
  * Hook que gestiona los filtros por fecha/instancia y estado del partido,
  * y agrupa los partidos en orden cronológico por fecha (y dentro de cada fecha,
  * por grupo) para facilitar la carga jornada a jornada.
  */
-export function useListaEnfrentamientos(enfrentamientos: Enfrentamiento[]) {
-  // Por defecto mostramos `"pendientes"` para agilizar la carga de resultados de la jornada
-  const [filtroEstado, setFiltroEstado] =
-    useState<FiltroEstadoPartido>("pendientes");
-
-  // Recorre los enfrentamientos una sola vez para obtener:
-  // 1) Las fechas únicas ordenadas cronológicamente para el `<select>`.
-  // 2) `fechaActualClave`: primera fecha que tenga al menos un partido sin jugar.
-  // 3) `firmaLista`: identificador del lote actual de partidos (cambia al cambiar de fase o recargar).
-  const { fechasDisponibles, fechaActualClave, firmaLista } = useMemo(() => {
+export function useListaEnfrentamientos(
+  enfrentamientos: Enfrentamiento[],
+  { puedeEditar = true }: UseListaEnfrentamientosOpciones = {},
+) {
+  const {
+    fechasDisponibles,
+    fechaActualClave,
+    firmaLista,
+    cantidadPendientes,
+    cantidadJugados,
+    opcionesEstado,
+  } = useMemo(() => {
     const mapaFechas = new Map<
       string,
       {
@@ -134,11 +140,19 @@ export function useListaEnfrentamientos(enfrentamientos: Enfrentamiento[]) {
     >();
 
     const ids: number[] = [];
+    let pendientes = 0;
+    let jugados = 0;
 
     for (const partido of enfrentamientos) {
       ids.push(partido.id);
       const info = parsearInstancia(partido.instancia);
       const jugado = esPartidoJugado(partido);
+      if (jugado) {
+        jugados += 1;
+      } else {
+        pendientes += 1;
+      }
+
       const actual = mapaFechas.get(info.claveFecha);
 
       if (!actual) {
@@ -164,6 +178,14 @@ export function useListaEnfrentamientos(enfrentamientos: Enfrentamiento[]) {
       ordenadas[ordenadas.length - 1]?.valor ??
       "todas";
 
+    const opciones: Array<[FiltroEstadoPartido, string]> = [["todos", "Todos"]];
+    if (pendientes > 0) {
+      opciones.push(["pendientes", "Pendientes"]);
+    }
+    if (jugados > 0) {
+      opciones.push(["jugados", "Jugados"]);
+    }
+
     return {
       fechasDisponibles: ordenadas.map(({ valor, etiqueta }) => ({
         valor,
@@ -171,8 +193,43 @@ export function useListaEnfrentamientos(enfrentamientos: Enfrentamiento[]) {
       })),
       fechaActualClave: fechaActual,
       firmaLista: ids.join(","),
+      cantidadPendientes: pendientes,
+      cantidadJugados: jugados,
+      opcionesEstado: opciones,
     };
   }, [enfrentamientos]);
+
+  const [estadoSeleccionado, setEstadoSeleccionado] = useState<{
+    firma: string;
+    valor: FiltroEstadoPartido;
+  } | null>(null);
+
+  const setFiltroEstado = (valor: FiltroEstadoPartido) => {
+    setEstadoSeleccionado({ firma: firmaLista, valor });
+  };
+
+  const filtroEfectivo = useMemo<FiltroEstadoPartido>(() => {
+    const base: FiltroEstadoPartido =
+      estadoSeleccionado && estadoSeleccionado.firma === firmaLista
+        ? estadoSeleccionado.valor
+        : puedeEditar && cantidadPendientes > 0
+          ? "pendientes"
+          : "todos";
+
+    if (base === "pendientes" && cantidadPendientes === 0) {
+      return "todos";
+    }
+    if (base === "jugados" && cantidadJugados === 0) {
+      return "todos";
+    }
+    return base;
+  }, [
+    estadoSeleccionado,
+    firmaLista,
+    puedeEditar,
+    cantidadPendientes,
+    cantidadJugados,
+  ]);
 
   // Guarda la selección manual asociada a la `firmaLista` en la que se eligió.
   const [seleccionManual, setSeleccionManual] = useState<{
@@ -199,7 +256,6 @@ export function useListaEnfrentamientos(enfrentamientos: Enfrentamiento[]) {
     return existeEnFechas ? seleccionManual.valor : fechaActualClave;
   }, [seleccionManual, firmaLista, fechaActualClave, fechasDisponibles]);
 
-  // Filtra primero por fecha (abarcando todos los grupos de esa fecha) y luego por estado
   const enfrentamientosFiltrados = useMemo(() => {
     return enfrentamientos.filter((partido) => {
       const claveFecha = parsearInstancia(partido.instancia).claveFecha;
@@ -208,16 +264,16 @@ export function useListaEnfrentamientos(enfrentamientos: Enfrentamiento[]) {
       }
 
       const jugado = esPartidoJugado(partido);
-      if (filtroEstado === "pendientes" && jugado) {
+      if (filtroEfectivo === "pendientes" && jugado) {
         return false;
       }
-      if (filtroEstado === "jugados" && !jugado) {
+      if (filtroEfectivo === "jugados" && !jugado) {
         return false;
       }
 
       return true;
     });
-  }, [enfrentamientos, instanciaEfectiva, filtroEstado]);
+  }, [enfrentamientos, instanciaEfectiva, filtroEfectivo]);
 
   // Agrupa primero por Fecha (en orden cronológico) y dentro de cada Fecha
   // por Grupo (Grupo 1, Grupo 2, ...).
@@ -288,10 +344,14 @@ export function useListaEnfrentamientos(enfrentamientos: Enfrentamiento[]) {
   return {
     instanciaSeleccionada: instanciaEfectiva,
     setInstanciaSeleccionada,
-    filtroEstado,
+    filtroEstado: filtroEfectivo,
     setFiltroEstado,
     instanciasDisponibles: fechasDisponibles,
     gruposCronologicos,
     totalFiltrados: enfrentamientosFiltrados.length,
+    cantidadPendientes,
+    cantidadJugados,
+    hayFiltroEstado: cantidadPendientes > 0 && cantidadJugados > 0,
+    opcionesEstado,
   };
 }

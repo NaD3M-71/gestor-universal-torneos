@@ -12,7 +12,7 @@ interface TarjetPartidoIdaVueltaProps {
   faseId: number;
   instancia: string;
   puedeEditar: boolean;
-  onSeleccionar: (partido: Enfrentamiento, modo: ModoCargaResultado) => void;
+  onSeleccionar?: (partido: Enfrentamiento, modo: ModoCargaResultado) => void;
 }
 
 /**
@@ -52,12 +52,12 @@ export function TarjetaPartidoIdaVuelta({
   return (
     <div className="space-y-1.5">
       {/* Cabecera externa sutil */}
-      <div className="flex items-center justify-between gap-2 px-0.5 text-[11px] opacity-70">
+      <div className="flex items-center justify-between gap-2 px-0.5 text-[11px] text-neutroClaro/70">
         <span>Serie #{cruce.numeroEnRonda}</span>
         {esBye ? (
-          <span className="font-semibold text-amber-400">BYE</span>
+          <span className="font-semibold text-dorado">BYE</span>
         ) : cruce.ganadorId !== null ? (
-          <span className="truncate font-semibold text-emerald-400">
+          <span className="truncate font-semibold text-verdeVictoria">
             Avanza: {obtenerNombreGanadorSerie(cruce)}
           </span>
         ) : (
@@ -66,11 +66,11 @@ export function TarjetaPartidoIdaVuelta({
       </div>
 
       {/* Caja compacta de la serie con columnas de Ida y Vuelta */}
-      <div className="overflow-hidden rounded-md border border-white/25 bg-white/3 text-sm shadow-sm">
+      <div className="overflow-hidden rounded-lg border border-neutroClaro/20 bg-neutroClaro text-grafito shadow-sm">
         {/* Fila Equipo A */}
         <div
-          className={`flex items-stretch justify-between border-b border-white/15 ${
-            ganaA ? "bg-emerald-500/15 font-semibold" : ""
+          className={`flex items-stretch justify-between border-b border-grafito/10 ${
+            ganaA ? "bg-verdeVictoria/15 font-semibold" : ""
           }`}
         >
           <span
@@ -81,17 +81,17 @@ export function TarjetaPartidoIdaVuelta({
           >
             {nombreA}
           </span>
-          <div className="flex shrink-0 font-mono text-xs">
+          <div className="flex shrink-0 font-mono text-xs font-semibold">
             <span
               title="Marcador Ida"
-              className="flex w-9 items-center justify-center border-l border-white/15"
+              className="flex w-9 items-center justify-center border-l border-grafito/10 bg-grafito/4"
             >
               {cruce.ida.resultadoA !== null ? cruce.ida.resultadoA : "-"}
             </span>
             {!esBye && (
               <span
                 title="Marcador Vuelta"
-                className="flex w-9 items-center justify-center border-l border-white/15 bg-white/2"
+                className="flex w-9 items-center justify-center border-l border-grafito/10 bg-grafito/8"
               >
                 {cruce.vuelta?.resultadoB !== null &&
                 cruce.vuelta?.resultadoB !== undefined
@@ -105,28 +105,28 @@ export function TarjetaPartidoIdaVuelta({
         {/* Fila Equipo B */}
         <div
           className={`flex items-stretch justify-between ${
-            ganaB ? "bg-emerald-500/15 font-semibold" : ""
+            ganaB ? "bg-verdeVictoria/15 font-semibold" : ""
           }`}
         >
           <span
             className={`truncate px-3 py-2 ${
-              !cruce.ida.equipoB ? "italic opacity-55" : ""
+              !cruce.ida.equipoB ? "italic text-grafito/55" : ""
             }`}
             title={nombreB}
           >
             {nombreB}
           </span>
-          <div className="flex shrink-0 font-mono text-xs">
+          <div className="flex shrink-0 font-mono text-xs font-semibold">
             <span
               title="Marcador Ida"
-              className="flex w-9 items-center justify-center border-l border-white/15"
+              className="flex w-9 items-center justify-center border-l border-grafito/10 bg-grafito/4"
             >
               {cruce.ida.resultadoB !== null ? cruce.ida.resultadoB : "-"}
             </span>
             {!esBye && (
               <span
                 title="Marcador Vuelta"
-                className="flex w-9 items-center justify-center border-l border-white/15 bg-white/2"
+                className="flex w-9 items-center justify-center border-l border-grafito/10 bg-grafito/8"
               >
                 {cruce.vuelta?.resultadoA !== null &&
                 cruce.vuelta?.resultadoA !== undefined
@@ -138,8 +138,8 @@ export function TarjetaPartidoIdaVuelta({
         </div>
 
         {/* Acciones compactas de Ida y Vuelta cuando corresponde editar */}
-        {puedeEditar && (idaLista || vueltaLista) && (
-          <div className="grid grid-cols-2 divide-x divide-white/15 border-t border-white/15 bg-white/4 text-xs">
+        {puedeEditar && (idaLista || vueltaLista) && onSeleccionar && (
+          <div className="grid grid-cols-2 divide-x divide-grafito/10 border-t border-grafito/10 bg-azulAcero/10 text-xs">
             {idaLista && (
               <button
                 type="button"
@@ -155,7 +155,7 @@ export function TarjetaPartidoIdaVuelta({
                     "ida_serie",
                   )
                 }
-                className="px-2 py-1.5 font-medium transition hover:bg-white/10"
+                className="px-2 py-1.5 font-semibold text-azulAcero transition hover:bg-azulAcero/20"
               >
                 {cruce.ida.resultadoA !== null
                   ? `Ida (${formatearMarcador(cruce.ida.resultadoA, cruce.ida.resultadoB)})`
@@ -178,7 +178,7 @@ export function TarjetaPartidoIdaVuelta({
                     "eliminacion",
                   )
                 }
-                className="px-2 py-1.5 font-medium transition hover:bg-white/10"
+                className="px-2 py-1.5 font-semibold text-azulAcero transition hover:bg-azulAcero/20"
               >
                 {cruce.ganadorId !== null ? "Editar vuelta" : "Cargar vuelta"}
               </button>

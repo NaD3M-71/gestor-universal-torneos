@@ -38,13 +38,17 @@ function SubtablaGrupo({
         columnHelper.accessor("posicion", {
           header: "#",
           cell: (info) => (
-            <span className="font-semibold">{info.getValue()}</span>
+            <span className="font-semibold text-grafito">
+              {info.getValue()}
+            </span>
           ),
         }),
         columnHelper.accessor("nombre", {
           header: "Equipo",
           cell: (info) => (
-            <span className="font-medium">{info.getValue()}</span>
+            <span className="font-semibold text-grafito">
+              {info.getValue()}
+            </span>
           ),
         }),
         columnHelper.accessor("pj", { header: "PJ" }),
@@ -67,15 +71,17 @@ function SubtablaGrupo({
             const val = info.getValue();
             // Evita ruido visual cuando no hubo ajuste por desempate manual
             return val !== 0 ? (
-              <span>{val}</span>
+              <span className="font-medium text-azulAcero">{val}</span>
             ) : (
-              <span className="opacity-50">-</span>
+              <span className="text-grafito/45">-</span>
             );
           },
         }),
         columnHelper.accessor("puntos", {
           header: "Pts",
-          cell: (info) => <span className="font-bold">{info.getValue()}</span>,
+          cell: (info) => (
+            <span className="font-bold text-grafito">{info.getValue()}</span>
+          ),
         }),
       ]),
     [],
@@ -92,17 +98,17 @@ function SubtablaGrupo({
   return (
     <div className="space-y-2">
       {titulo !== null && (
-        <h4 className="text-sm font-semibold uppercase tracking-wide">
+        <h4 className="text-sm font-bold uppercase tracking-wider text-neutroClaro">
           {titulo}
         </h4>
       )}
-      <div className="overflow-x-auto rounded-lg border">
+      <div className="overflow-x-auto rounded-xl border border-grafito/15 bg-neutroClaro text-grafito shadow-sm">
         <table className="w-full text-left text-sm">
-          <thead className="border-b bg-black/5 text-xs uppercase">
+          <thead className="border-b border-grafito/15 bg-grafito/5 text-xs uppercase text-grafito/75">
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => (
-                  <th key={header.id} className="px-3 py-2 font-medium">
+                  <th key={header.id} className="px-3 py-2.5 font-semibold">
                     {header.isPlaceholder
                       ? null
                       : flexRender(
@@ -114,7 +120,7 @@ function SubtablaGrupo({
               </tr>
             ))}
           </thead>
-          <tbody className="divide-y">
+          <tbody className="divide-y divide-grafito/10">
             {/* `getRowModel().rows` entrega las filas procesadas por la instancia de tabla. */}
             {table.getRowModel().rows.map((row) => {
               const fila = row.original;
@@ -129,10 +135,14 @@ function SubtablaGrupo({
               return (
                 <tr
                   key={row.id}
-                  className={clasifica ? "bg-emerald-500/10" : undefined}
+                  className={
+                    clasifica
+                      ? "bg-verdeVictoria/12 transition-colors hover:bg-verdeVictoria/18"
+                      : "transition-colors hover:bg-grafito/4"
+                  }
                 >
                   {row.getAllCells().map((cell) => (
-                    <td key={cell.id} className="px-3 py-2">
+                    <td key={cell.id} className="px-3 py-2.5">
                       {flexRender(
                         cell.column.columnDef.cell,
                         cell.getContext(),
@@ -160,7 +170,7 @@ export function TablaPosicionesFase({
 
   if (cargando) {
     return (
-      <div className="rounded-lg border p-4 text-sm opacity-75">
+      <div className="rounded-xl border border-grafito/15 bg-neutroClaro p-4 text-sm text-grafito/75 shadow-sm">
         Cargando tabla de posiciones...
       </div>
     );
@@ -168,7 +178,7 @@ export function TablaPosicionesFase({
 
   if (filas.length === 0) {
     return (
-      <div className="rounded-lg border p-4 text-sm opacity-75">
+      <div className="rounded-xl border border-grafito/15 bg-neutroClaro p-4 text-sm text-grafito/75 shadow-sm">
         Todavía no hay datos para mostrar en la tabla de posiciones.
       </div>
     );
@@ -177,7 +187,7 @@ export function TablaPosicionesFase({
   return (
     <div className="space-y-4">
       {comentarioDesempate && (
-        <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
+        <div className="rounded-xl border border-dorado/60 bg-dorado/20 px-4 py-2.5 text-sm text-grafito">
           <strong>Criterio de desempate aplicado:</strong> {comentarioDesempate}
         </div>
       )}
@@ -200,7 +210,7 @@ export function TablaPosicionesFase({
       {lineaDeCorte !== null &&
         lineaDeCorte !== undefined &&
         lineaDeCorte > 0 && (
-          <p className="text-xs opacity-70">
+          <p className="text-xs text-neutroClaro/75">
             Filas resaltadas: clasifican los primeros {lineaDeCorte}{" "}
             {tieneGrupos ? "por grupo" : "de la tabla"}.
           </p>

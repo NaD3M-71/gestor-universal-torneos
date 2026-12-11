@@ -46,15 +46,15 @@ export function PanelDesempateYCierre({
     !hayPartidosPendientes && !empatesNoVerificados && !hayEmpatesSinResolver;
 
   return (
-    <section className="space-y-4 rounded-xl border p-4">
+    <section className="space-y-4 rounded-xl border border-grafito/15 bg-neutroClaro p-4 text-grafito shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-base font-bold">
+          <h3 className="text-base font-bold text-grafito">
             Cierre y desempates de la fase
           </h3>
 
           {/* Mensaje guía según el estado actual de bloqueo para cerrar la fase */}
-          <p className="text-xs opacity-75">
+          <p className="text-xs text-grafito/75">
             {hayPartidosPendientes
               ? "Completá todos los resultados pendientes para habilitar el cierre."
               : errorEmpates
@@ -71,7 +71,7 @@ export function PanelDesempateYCierre({
           type="button"
           disabled={!puedeCerrar || cerrandoFase}
           onClick={onCerrarFase}
-          className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-lg bg-verdeVictoria px-4 py-2 text-sm font-semibold text-neutroClaro transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {cerrandoFase
             ? "Cerrando..."
@@ -83,11 +83,13 @@ export function PanelDesempateYCierre({
 
       {/* Estado de carga al consultar empates de una fase de puntos */}
       {!esEliminacion && cargandoEmpates && (
-        <p className="text-xs opacity-75">Verificando empates relevantes...</p>
+        <p className="text-xs text-grafito/75">
+          Verificando empates relevantes...
+        </p>
       )}
 
       {!esEliminacion && errorEmpates && (
-        <p className="text-xs text-red-600">
+        <p className="text-xs font-medium text-peligro">
           Ocurrió un error al consultar los empates pendientes de esta fase.
         </p>
       )}

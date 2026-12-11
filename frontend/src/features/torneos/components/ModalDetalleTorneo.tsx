@@ -1,5 +1,10 @@
-import React from "react";
+import React, { useState } from "react";
+import { Link } from "react-router-dom";
 import type { EstadoTorneo, Torneo } from "../types/torneo.types";
+import {
+  copiarEnlacePublicoTorneo,
+  obtenerUrlPublicaTorneo,
+} from "../utils/enlacePublico";
 
 interface ModalDetalleTorneoProps {
   torneo: Torneo;
@@ -36,14 +41,33 @@ export const ModalDetalleTorneo: React.FC<ModalDetalleTorneoProps> = ({
   torneo,
   onClose,
 }) => {
-  // Configuración de colores y títulos según el estado del torneo
+  const [copiado, setCopiado] = useState(false);
+  const [errorCopia, setErrorCopia] = useState<string | null>(null);
+
   const header = headerByEstado[torneo.estado];
+  const tieneVistaPublica =
+    torneo.estado === "en_curso" || torneo.estado === "finalizado";
+  const rutaPublica = `/torneos/${torneo.id}/ver`;
+  const urlPublica = obtenerUrlPublicaTorneo(torneo.id);
+
+  const handleCopiarEnlace = async () => {
+    setErrorCopia(null);
+    const { ok } = await copiarEnlacePublicoTorneo(torneo.id);
+    if (!ok) {
+      setErrorCopia(
+        "No se pudo copiar automáticamente. Copiá el enlace manual.",
+      );
+      return;
+    }
+    setCopiado(true);
+    window.setTimeout(() => setCopiado(false), 2000);
+  };
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-grafito/60 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-grafito/65 p-4 backdrop-blur-xs"
     >
       <div className="my-8 w-full max-w-2xl overflow-hidden rounded-xl border border-grafito/15 bg-neutroClaro text-grafito shadow-2xl">
         <div
@@ -97,6 +121,53 @@ export const ModalDetalleTorneo: React.FC<ModalDetalleTorneoProps> = ({
             </div>
           </div>
 
+          {tieneVistaPublica && (
+            <div className="space-y-3 rounded-lg border border-azulAcero/25 bg-azulAcero/8 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h5 className="text-sm font-bold text-grafito">
+                    Enlace público del torneo
+                  </h5>
+                  <p className="text-xs text-grafito/70">
+                    Compartí el fixture, las posiciones y el cuadro en modo solo
+                    lectura.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleCopiarEnlace()}
+                    className="rounded-lg bg-azulAcero px-3 py-1.5 text-xs font-semibold text-neutroClaro transition hover:opacity-95"
+                  >
+                    {copiado ? "¡Enlace copiado!" : "Copiar enlace"}
+                  </button>
+
+                  <Link
+                    to={rutaPublica}
+                    onClick={onClose}
+                    className="rounded-lg border border-grafito/20 bg-neutroClaro px-3 py-1.5 text-xs font-semibold text-grafito transition hover:bg-grafito/5"
+                  >
+                    Ver fixture completo
+                  </Link>
+                </div>
+              </div>
+
+              <input
+                type="text"
+                readOnly
+                value={urlPublica}
+                aria-label="Enlace público del torneo"
+                onFocus={(e) => e.currentTarget.select()}
+                className="w-full rounded-lg border border-grafito/20 bg-neutroClaro px-3 py-1.5 font-mono text-xs text-grafito"
+              />
+
+              {errorCopia && (
+                <p className="text-xs font-medium text-peligro">{errorCopia}</p>
+              )}
+            </div>
+          )}
+
           {torneo.estado === "en_curso" && (
             <div className="rounded-lg border border-verdeVictoria/30 bg-verdeVictoria/10 p-4 text-xs text-grafito">
               ⚡ <strong>Competencia en marcha:</strong> La configuración y los
@@ -116,11 +187,11 @@ export const ModalDetalleTorneo: React.FC<ModalDetalleTorneoProps> = ({
           )}
 
           {torneo.estado === "finalizado" && (
-            <div className="rounded-lg border border-azulAcero/30 bg-azulAcero/10 p-4">
+            <div className="rounded-lg border border-dorado/60 bg-dorado/20 p-4">
               <h5 className="mb-1 text-sm font-bold text-grafito">
                 Podio / Campeón
               </h5>
-              <p className="text-sm text-grafito/85">
+              <p className="text-sm text-grafito/90">
                 🥇 Campeón:{" "}
                 <span className="font-bold">
                   {torneo.campeon?.nombre ?? "Definido"}
