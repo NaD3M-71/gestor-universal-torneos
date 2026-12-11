@@ -10,7 +10,7 @@ import {
   MisTorneosView,
   EditarTorneoView,
 } from "@features/torneos";
-import { GestionTorneoPlaceholder } from "@features/torneos/views/GestionTorneoPlaceholder";
+import { GestionTorneoPage } from "@features/torneos/views/GestionTorneoPage";
 
 function SessionInitializer() {
   useCurrentUserQuery();
@@ -36,11 +36,11 @@ export default function App() {
                 path="/torneos/:id/editar"
                 element={<EditarTorneoView />}
               />
+              <Route
+                path="/torneos/:id/gestion"
+                element={<GestionTorneoPage />}
+              />
             </Route>
-            <Route
-              path="/torneos/:id/gestion"
-              element={<GestionTorneoPlaceholder />}
-            />
           </Route>
         </Routes>
       </BrowserRouter>
