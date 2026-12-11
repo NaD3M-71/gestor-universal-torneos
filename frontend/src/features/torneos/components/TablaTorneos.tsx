@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-table";
 import type { EstadoTorneo, Torneo } from "../types/torneo.types";
 import type { AccionTablaTorneo } from "../hooks/useMisTorneos";
+import { copiarEnlacePublicoTorneo } from "../utils/enlacePublico";
 
 interface TablaTorneosProps {
   torneos: Torneo[];
@@ -30,6 +31,34 @@ export const TablaTorneos: React.FC<TablaTorneosProps> = ({
   torneos,
   onAccion,
 }) => {
+  const [copiadoTorneoId, setCopiadoTorneoId] = React.useState<number | null>(
+    null,
+  );
+  const timeoutRef = React.useRef<number | null>(null);
+
+  React.useEffect(() => {
+    return () => {
+      if (timeoutRef.current !== null) {
+        window.clearTimeout(timeoutRef.current);
+      }
+    };
+  }, []);
+
+  const handleCopiarEnlace = async (torneoId: number) => {
+    const { ok } = await copiarEnlacePublicoTorneo(torneoId);
+    if (!ok) {
+      return;
+    }
+
+    setCopiadoTorneoId(torneoId);
+    if (timeoutRef.current !== null) {
+      window.clearTimeout(timeoutRef.current);
+    }
+    timeoutRef.current = window.setTimeout(() => {
+      setCopiadoTorneoId((actual) => (actual === torneoId ? null : actual));
+    }, 2000);
+  };
+
   const columns = useMemo(
     () =>
       columnHelper.columns([
@@ -109,6 +138,22 @@ export const TablaTorneos: React.FC<TablaTorneosProps> = ({
 
             return (
               <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+                {(torneo.estado === "en_curso" ||
+                  torneo.estado === "finalizado") && (
+                  <button
+                    type="button"
+                    onClick={() => void handleCopiarEnlace(torneo.id)}
+                    title="Copiar enlace público"
+                    className={`rounded-md border px-2.5 py-1 text-xs font-medium transition ${
+                      copiadoTorneoId === torneo.id
+                        ? "border-verdeVictoria/40 bg-verdeVictoria/15 text-verdeVictoria"
+                        : "border-azulAcero/30 bg-azulAcero/10 text-azulAcero hover:bg-azulAcero/20 px-3"
+                    }`}
+                  >
+                    {copiadoTorneoId === torneo.id ? "✔️" : "📋"}
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={() => onAccion(torneo, "ver")}
@@ -141,7 +186,7 @@ export const TablaTorneos: React.FC<TablaTorneosProps> = ({
           },
         }),
       ]),
-    [onAccion],
+    [onAccion, copiadoTorneoId],
   );
 
   const table = useTable<TableFeatures, Torneo>({

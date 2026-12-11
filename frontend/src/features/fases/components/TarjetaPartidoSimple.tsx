@@ -8,7 +8,7 @@ interface TarjetaPartidoSimpleProps {
   faseId: number;
   instancia: string;
   puedeEditar: boolean;
-  onSeleccionar: (partido: Enfrentamiento, modo: ModoCargaResultado) => void;
+  onSeleccionar?: (partido: Enfrentamiento, modo: ModoCargaResultado) => void;
 }
 
 /**
@@ -40,30 +40,30 @@ export function TarjetaPartidoSimple({
   return (
     <div className="space-y-1.5">
       {/* Etiqueta externa sutil igual que R16 · Game 1 */}
-      <div className="flex items-center justify-between px-0.5 text-[11px] opacity-65">
+      <div className="flex items-center justify-between px-0.5 text-[11px] text-neutroClaro/65">
         <span>Cruce #{partido.numeroEnRonda}</span>
         {partido.esBye && (
-          <span className="font-semibold text-amber-400">BYE</span>
+          <span className="font-semibold text-dorado">BYE</span>
         )}
       </div>
 
       {/* Caja compacta dividida en dos celdas con columna de marcador a la derecha */}
-      <div className="overflow-hidden rounded-md border border-white/25 bg-white/3 text-sm shadow-sm">
+      <div className="overflow-hidden rounded-lg border border-neutroClaro/20 bg-neutroClaro text-grafito shadow-sm">
         {/* Fila Equipo A */}
         <div
-          className={`flex items-stretch justify-between border-b border-white/15 ${
-            ganaA ? "bg-emerald-500/15 font-semibold" : ""
+          className={`flex items-stretch justify-between border-b border-grafito/10 ${
+            ganaA ? "bg-verdeVictoria/15 font-semibold" : ""
           }`}
         >
           <span
             className={`truncate px-3 py-2 ${
-              !partido.equipoA ? "italic opacity-55" : ""
+              !partido.equipoA ? "italic text-grafito/55" : ""
             }`}
             title={nombreA}
           >
             {nombreA}
           </span>
-          <span className="flex w-10 shrink-0 items-center justify-center border-l border-white/15 font-mono text-xs">
+          <span className="flex w-10 shrink-0 items-center justify-center border-l border-grafito/10 bg-grafito/4 font-mono text-xs font-semibold">
             {partido.resultadoA !== null ? partido.resultadoA : "-"}
           </span>
         </div>
@@ -71,24 +71,24 @@ export function TarjetaPartidoSimple({
         {/* Fila Equipo B */}
         <div
           className={`flex items-stretch justify-between ${
-            ganaB ? "bg-emerald-500/15 font-semibold" : ""
+            ganaB ? "bg-verdeVictoria/15 font-semibold" : ""
           }`}
         >
           <span
             className={`truncate px-3 py-2 ${
-              !partido.equipoB ? "italic opacity-55" : ""
+              !partido.equipoB ? "italic text-grafito/55" : ""
             }`}
             title={nombreB}
           >
             {nombreB}
           </span>
-          <span className="flex w-10 shrink-0 items-center justify-center border-l border-white/15 font-mono text-xs">
+          <span className="flex w-10 shrink-0 items-center justify-center border-l border-grafito/10 bg-grafito/4 font-mono text-xs font-semibold">
             {partido.resultadoB !== null ? partido.resultadoB : "-"}
           </span>
         </div>
 
         {/* Barra de acción discreta integrada abajo cuando corresponde editar */}
-        {puedeEditar && equiposListos && (
+        {puedeEditar && equiposListos && onSeleccionar && (
           <button
             type="button"
             onClick={() =>
@@ -103,7 +103,7 @@ export function TarjetaPartidoSimple({
                 "eliminacion",
               )
             }
-            className="w-full border-t border-white/15 bg-white/4 px-3 py-1.5 text-center text-xs font-medium transition hover:bg-white/10"
+            className="w-full border-t border-grafito/10 bg-azulAcero/10 px-3 py-1.5 text-center text-xs font-semibold text-azulAcero transition hover:bg-azulAcero/20"
           >
             {partido.ganadorId !== null
               ? "Editar resultado"
