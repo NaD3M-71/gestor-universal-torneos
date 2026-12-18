@@ -107,6 +107,7 @@ export interface PartidoBracketItem {
   siguienteId: number | null;
   ladoSiguiente: "A" | "B" | null;
   esBye: boolean;
+  comentario: string | null;
 }
 
 /**

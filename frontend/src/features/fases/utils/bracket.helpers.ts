@@ -22,7 +22,7 @@ export function aEnfrentamientoDesdeBracket(
     resultadoA: partido.resultadoA,
     resultadoB: partido.resultadoB,
     ganadorId: partido.ganadorId,
-    comentario: null,
+    comentario: partido.comentario ?? null,
     siguienteId: partido.siguienteId,
     vueltaDeId,
     tieneVuelta,
@@ -59,6 +59,23 @@ export function obtenerNombreGanadorSerie(cruce: CruceIdaYVuelta): string {
     cruce.vuelta?.equipoA,
     cruce.vuelta?.equipoB,
   ];
+
+  const encontrado = candidatos.find((eq) => eq?.id === ganadorId);
+  return encontrado?.nombre ?? `Equipo #${ganadorId}`;
+}
+
+/**
+ * Busca en un partido el nombre del equipo que coincide con `partido.ganadorId`.
+ */
+export function obtenerNombreGanadorEnfrentamiento(
+  partido: PartidoBracketItem,
+): string {
+  const ganadorId = partido.ganadorId;
+  if (ganadorId === null) {
+    return "";
+  }
+
+  const candidatos = [partido.equipoA, partido.equipoB];
 
   const encontrado = candidatos.find((eq) => eq?.id === ganadorId);
   return encontrado?.nombre ?? `Equipo #${ganadorId}`;
