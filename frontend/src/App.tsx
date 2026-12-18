@@ -12,6 +12,7 @@ import {
 } from "@features/torneos";
 import { GestionTorneoPage } from "@features/torneos/views/GestionTorneoPage";
 import { FixturePage } from "@features/publico";
+import { NoEncontradoView } from "@components/NotFound";
 
 function SessionInitializer() {
   useCurrentUserQuery();
@@ -45,6 +46,7 @@ export default function App() {
                 element={<GestionTorneoPage />}
               />
             </Route>
+            <Route path="*" element={<NoEncontradoView />} />
           </Route>
         </Routes>
       </BrowserRouter>
