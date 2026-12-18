@@ -126,6 +126,24 @@ export function extractApiErrorMessage(error: unknown): {
 }
 
 /**
+ * Extrae el código HTTPdel error
+ */
+export function getApiErrorStatus(error: unknown): number | undefined {
+  if (error instanceof ApiClientError) {
+    return error.status;
+  }
+  if (
+    error &&
+    typeof error === "object" &&
+    "status" in error &&
+    typeof (error as { status?: unknown }).status === "number"
+  ) {
+    return (error as { status: number }).status;
+  }
+  return undefined;
+}
+
+/**
  * Punto de entrada único para registrar el error en consola según su gravedad
  * y devolver una instancia lista de `ApiClientError`. Se llama desde el
  * interceptor de respuesta de Axios.

@@ -175,8 +175,12 @@ const buscarTorneoPropio = async (
 ): Promise<TorneoPublico> => {
   const torneo = await torneoRepository.buscarTorneoPorId(id);
 
-  if (torneo === null || torneo.creadorId !== usuarioId) {
+  if (torneo === null) {
     throw new AppError('Torneo no encontrado.', 404);
+  }
+
+  if (torneo.creadorId !== usuarioId) {
+    throw new AppError('No tenés permiso para gestionar este torneo.', 403);
   }
 
   return torneo;

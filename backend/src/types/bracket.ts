@@ -20,6 +20,7 @@ export interface EnfrentamientoDeBracket {
   ganadorId: number | null;
   equipoA: EquipoBracket | null;
   equipoB: EquipoBracket | null;
+  comentario: string | null;
 }
 
 /** Un partido del cuadro, listo para dibujarse. */
@@ -38,6 +39,7 @@ export interface PartidoBracketPublico {
   ladoSiguiente: 'A' | 'B' | null;
   /** Primera ronda sin rival: el equipo A pasa solo a la ronda siguiente. */
   esBye: boolean;
+  comentario: string | null;
 }
 
 /** Una ronda del cuadro: todos los partidos que comparten instancia. */

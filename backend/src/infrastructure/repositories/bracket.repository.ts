@@ -18,5 +18,6 @@ export const listarEnfrentamientosDeFase = (
       ganadorId: true,
       equipoA: { select: { id: true, nombre: true } },
       equipoB: { select: { id: true, nombre: true } },
+      comentario: true,
     },
   });
