@@ -87,6 +87,7 @@ export const armarRondas = (
         resultadoB: partido.resultadoB,
         ganadorId: partido.ganadorId,
         siguienteId: partido.siguienteId,
+        comentario: partido.comentario ?? null,
         ladoSiguiente: ladoPorId.get(partido.id) ?? null,
         esBye: ronda === 1 && partido.equipoB === null,
       })),
@@ -191,6 +192,7 @@ export const armarRondasIdaYVuelta = (
       resultadoB: partido.resultadoB,
       ganadorId: partido.ganadorId,
       siguienteId: partido.siguienteId,
+      comentario: partido.comentario ?? null,
       ladoSiguiente: ladoPorSalida.get(partido.id) ?? null,
       esBye,
     });

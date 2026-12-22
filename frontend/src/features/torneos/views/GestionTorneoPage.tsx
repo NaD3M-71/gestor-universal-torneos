@@ -1,5 +1,6 @@
 import { useNavigate, useParams } from "react-router-dom";
 import { GestionTorneoView } from "./GestionTorneoView";
+import { EstadoError } from "@components/EstadoError";
 
 /**
  * Página contenedora de ruta: lee y valida el parámetro `id` de la URL
@@ -12,16 +13,13 @@ export function GestionTorneoPage() {
 
   if (!id || !Number.isInteger(torneoId) || torneoId <= 0) {
     return (
-      <div className="space-y-3 p-6">
-        <p className="text-sm text-red-600">El ID de torneo no es válido.</p>
-        <button
-          type="button"
-          onClick={() => navigate("/torneos")}
-          className="rounded-lg border px-4 py-2 text-sm"
-        >
-          Volver a torneos
-        </button>
-      </div>
+      <EstadoError
+        codigo={400}
+        titulo="El ID de torneo no es válido."
+        mensaje="Verificá el enlace e intentá nuevamente."
+        textoVolver="Volver a torneos"
+        onVolver={() => navigate("/torneos")}
+      />
     );
   }
 

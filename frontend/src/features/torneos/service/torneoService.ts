@@ -15,6 +15,7 @@ export interface RespuestaIniciarTorneo {
 export const obtenerTorneo = async (id: number): Promise<Torneo> => {
   validarId(id, "ID de torneo");
   const response = await axiosClient.get<{ torneo: Torneo }>(`/torneos/${id}`);
+  //recepcionar el codigo de respuesta o 200 o 404 y manejarlo (redirigir?)
   return response.data.torneo;
 };
 

@@ -1,5 +1,6 @@
 import React from "react";
 import { useEditarTorneo, type ConfirmVariant } from "../hooks/useEditarTorneo";
+import { EstadoError } from "@components/EstadoError";
 
 const confirmButtonStyles: Record<ConfirmVariant, string> = {
   primary: "bg-azulAcero hover:opacity-95 text-neutroClaro",
@@ -44,18 +45,12 @@ export const EditarTorneoView: React.FC = () => {
 
   if (!torneo) {
     return (
-      <div className="container mx-auto max-w-4xl p-6 text-center text-grafito">
-        <p className="text-sm font-medium text-peligro">
-          Torneo no encontrado o inaccesible.
-        </p>
-        <button
-          type="button"
-          onClick={volverAMisTorneos}
-          className="mt-4 text-sm font-semibold text-azulAcero underline"
-        >
-          Volver a Mis Torneos
-        </button>
-      </div>
+      <EstadoError
+        titulo="Torneo no encontrado o inaccesible."
+        mensaje="Es posible que no exista o que no tengas permisos para editarlo."
+        textoVolver="Volver a Mis Torneos"
+        onVolver={volverAMisTorneos}
+      />
     );
   }
 

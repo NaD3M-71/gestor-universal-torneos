@@ -1,7 +1,10 @@
 import type { Enfrentamiento } from "@features/enfrentamientos/types/enfrentamiento.types";
 import type { ModoCargaResultado } from "@features/enfrentamientos/validators/enfrentamiento.validator";
 import type { PartidoBracketItem } from "../types/fase.types";
-import { aEnfrentamientoDesdeBracket } from "../utils/bracket.helpers";
+import {
+  aEnfrentamientoDesdeBracket,
+  obtenerNombreGanadorEnfrentamiento,
+} from "../utils/bracket.helpers";
 
 interface TarjetaPartidoSimpleProps {
   partido: PartidoBracketItem;
@@ -9,7 +12,10 @@ interface TarjetaPartidoSimpleProps {
   instancia: string;
   puedeEditar: boolean;
   onSeleccionar?: (partido: Enfrentamiento, modo: ModoCargaResultado) => void;
+  onVerComentario?: (tituloSerie: string, comentario: string) => void;
 }
+
+const UMBRAL_COMENTARIO_LARGO = 40;
 
 /**
  * Tarjeta para un cruce de eliminación a partido único o pase directo (BYE).
@@ -20,7 +26,10 @@ export function TarjetaPartidoSimple({
   instancia,
   puedeEditar,
   onSeleccionar,
+  onVerComentario,
 }: TarjetaPartidoSimpleProps) {
+  const esBye = partido.esBye;
+
   // Si un equipo aún no salió de la ronda anterior, queda como "Por definir" o "BYE" si es pase directo
   const nombreA = partido.equipoA?.nombre ?? "Por definir";
   const nombreB =
@@ -37,13 +46,38 @@ export function TarjetaPartidoSimple({
   const ganaB =
     partido.ganadorId !== null && partido.ganadorId === partido.equipoB?.id;
 
+  const hayEmpateMarcador =
+    !esBye &&
+    partido.resultadoA !== null &&
+    partido.resultadoB !== null &&
+    partido.resultadoA === partido.resultadoB;
+
+  const comentarioPersonalizado = partido.comentario?.trim() || "";
+
+  const mostrarNotaDesempate =
+    (partido.ganadorId !== null && hayEmpateMarcador) ||
+    Boolean(comentarioPersonalizado);
+
+  const textoComentario =
+    comentarioPersonalizado ||
+    "Clasificación definida por criterio de desempate.";
+  const tieneComentarioLargo = textoComentario.length > UMBRAL_COMENTARIO_LARGO;
+
+  const tituloCruce = `Cruce #${partido.numeroEnRonda} · ${nombreA} vs ${nombreB}`;
+
   return (
     <div className="space-y-1.5">
       {/* Etiqueta externa sutil igual que R16 · Game 1 */}
       <div className="flex items-center justify-between px-0.5 text-[11px] text-neutroClaro/65">
         <span>Cruce #{partido.numeroEnRonda}</span>
-        {partido.esBye && (
+        {partido.esBye ? (
           <span className="font-semibold text-dorado">BYE</span>
+        ) : partido.ganadorId !== null ? (
+          <span className="truncate font-semibold text-dorado">
+            Avanza: {obtenerNombreGanadorEnfrentamiento(partido)}
+          </span>
+        ) : (
+          <span>Pendiente</span>
         )}
       </div>
 
@@ -111,6 +145,37 @@ export function TarjetaPartidoSimple({
           </button>
         )}
       </div>
+      {mostrarNotaDesempate ? (
+        <div className="relative z-10 overflow-hidden rounded-lg border border-verdeVictoria/50 bg-grafito/95 px-2.5 py-1.5 text-[11px] leading-snug text-neutroClaro/90">
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            <div className="min-w-0 flex-1 truncate">
+              <span className="font-semibold text-verdeVictoria">
+                Desempate:
+              </span>{" "}
+              <span>{textoComentario}</span>
+            </div>
+            {tieneComentarioLargo && onVerComentario && (
+              <button
+                type="button"
+                onClick={() => onVerComentario(tituloCruce, textoComentario)}
+                className="shrink-0 font-semibold text-verdeVictoria underline underline-offset-2 transition hover:opacity-85"
+              >
+                Leer más
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none select-none invisible rounded-lg border border-transparent px-2.5 py-1.5 text-[11px] leading-snug"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="truncate">Desempate: placeholder</div>
+            <span>Leer más</span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -5,6 +5,8 @@ import { PanelDesempateYCierre } from "@features/fases/components/PanelDesempate
 import { ListaEnfrentamientosFase } from "@features/enfrentamientos/components/ListaEnfrentamientosFase";
 import { ModalCargarResultado } from "@features/enfrentamientos/components/ModalCargarResultado";
 import { useGestionTorneo } from "../hooks/useGestionTorneo";
+import { EstadoError } from "@components/EstadoError";
+import { ApiClientError } from "@api/handleApiError";
 
 export interface GestionTorneoViewProps {
   torneoId: number;
@@ -59,21 +61,32 @@ export function GestionTorneoView({
   }
 
   if (errorTorneo || !torneo) {
+    const statusError =
+      errorTorneo instanceof ApiClientError ? errorTorneo.status : undefined;
+    const esSinPermiso = statusError === 403;
+    const esNoEncontrado = statusError === 404;
+
     return (
-      <div className="space-y-3 p-6">
-        <p className="text-sm font-medium text-peligro">
-          {errorTorneo?.message ?? "No se pudo cargar el torneo."}
-        </p>
-        {onVolver && (
-          <button
-            type="button"
-            onClick={onVolver}
-            className="rounded-lg border border-neutroClaro/25 px-4 py-2 text-sm font-medium text-neutroClaro transition hover:bg-neutroClaro/10"
-          >
-            Volver
-          </button>
-        )}
-      </div>
+      <EstadoError
+        codigo={statusError}
+        variante={esSinPermiso ? "acceso" : "error"}
+        titulo={
+          esSinPermiso
+            ? "No tenés permiso para gestionar este torneo."
+            : esNoEncontrado
+              ? "Torneo no encontrado."
+              : (errorTorneo?.message ?? "No se pudo cargar el torneo.")
+        }
+        mensaje={
+          esSinPermiso
+            ? "Solo el organizador del torneo puede administrar fases, desempates y resultados."
+            : esNoEncontrado
+              ? "El torneo no existe o fue eliminado."
+              : "Ocurrió un problema al cargar la información del torneo."
+        }
+        textoVolver="Volver"
+        onVolver={onVolver}
+      />
     );
   }
 
