@@ -1,35 +1,45 @@
+# Entorno de desarrollo. Levantar con: docker compose up --build --watch
 services:
   backend:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
+    build: ./backend
     container_name: gestor_torneos_backend
     ports:
       - "3000:3000"
     environment:
+      - NODE_ENV=development
       - PORT=3000
-      - DATABASE_URL=${DATABASE_URL}
+      - DATABASE_URL=${DATABASE_URL_DOCKER}
       - JWT_SECRET=${JWT_SECRET}
+      - FRONTEND_URL=http://localhost:5173
     extra_hosts:
-      # Permite usar host.docker.internal para llegar a la base instalada en tu equipo
+      # Permite llegar desde el contenedor a la base instalada en la PC
       - "host.docker.internal:host-gateway"
-    volumes:
-      # Refleja tus cambios de código en tiempo real sin reiniciar el contenedor
-      - ./backend/src:/app/src
-    restart: always
+    develop:
+      watch:
+        # Copia los cambios de codigo al contenedor y reinicia el servidor
+        - action: sync+restart
+          path: ./backend/src
+          target: /app/src
+        # Si cambian las dependencias, reconstruye la imagen
+        - action: rebuild
+          path: ./backend/package.json
+    restart: unless-stopped
 
   frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
+    build: ./frontend
     container_name: gestor_torneos_frontend
     ports:
       - "5173:5173"
     environment:
       - VITE_API_URL=http://localhost:3000/api
-    volumes:
-      # Refleja cambios en el frontend en tiempo real (Hot Reload)
-      - ./frontend/src:/app/src
+    develop:
+      watch:
+        # Vite detecta el archivo copiado y actualiza el navegador
+        - action: sync
+          path: ./frontend/src
+          target: /app/src
+        - action: rebuild
+          path: ./frontend/package.json
     depends_on:
       - backend
-    restart: always
+    restart: unless-stopped

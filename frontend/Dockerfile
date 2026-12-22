@@ -1,23 +1,19 @@
-# Usamos Node.js 20 sobre Alpine Linux
-FROM node:20-alpine
+# Imagen de desarrollo del frontend
+FROM node:24-alpine
 
-# Habilitamos pnpm
-RUN corepack enable && corepack prepare pnpm@latest --activate
+# Se instala la misma version de pnpm que usa el proyecto
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+RUN corepack enable && corepack prepare pnpm@10.33.2 --activate
 
-# Directorio de trabajo
 WORKDIR /app
 
-# Copiamos archivos de dependencias
-COPY package.json pnpm-lock.yaml* ./
+# Primero solo las dependencias: si no cambian, Docker reutiliza esta capa
+COPY package.json pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
 
-# Instalamos dependencias
-RUN pnpm install
-
-# Copiamos el código fuente del frontend
 COPY . .
 
-# Exponemos el puerto predeterminado de Vite
 EXPOSE 5173
 
-# Ejecutamos Vite configurando el host para aceptar peticiones desde el contenedor
-CMD ["pnpm", "run", "dev", "--host"]
+# --host permite entrar a Vite desde fuera del contenedor
+CMD ["pnpm", "dev", "--host"]

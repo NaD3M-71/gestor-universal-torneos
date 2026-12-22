@@ -1,23 +1,18 @@
-# Usamos una imagen liviana oficial de Node.js 20 sobre Alpine Linux
-FROM node:20-alpine
+# Imagen de desarrollo del backend
+FROM node:24-alpine
 
-# Habilitamos pnpm
-RUN corepack enable && corepack prepare pnpm@latest --activate
+# Se instala la misma version de pnpm que usa el proyecto
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+RUN corepack enable && corepack prepare pnpm@10.33.2 --activate
 
-# Directorio de trabajo dentro del contenedor
 WORKDIR /app
 
-# Copiamos primero los archivos de dependencias para aprovechar el caché de Docker
-COPY package.json pnpm-lock.yaml* ./
+# Primero solo las dependencias: si no cambian, Docker reutiliza esta capa
+COPY package.json pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
 
-# Instalamos las dependencias
-RUN pnpm install
-
-# Copiamos todo el resto del código fuente del backend
 COPY . .
 
-# Exponemos el puerto del servidor Express
 EXPOSE 3000
 
-# Comando para iniciar el entorno de desarrollo
 CMD ["pnpm", "dev"]
