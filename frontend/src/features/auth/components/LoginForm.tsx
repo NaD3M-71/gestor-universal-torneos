@@ -1,5 +1,7 @@
 import { clearFormServerErrors } from "@utils/mapBackendFieldErrors";
 import { useLoginForm } from "../hooks/useAuthForms";
+import { Eye, EyeOff } from "lucide-react";
+import { useState } from "react";
 
 interface LoginFormProps {
   onSuccess?: () => void;
@@ -8,6 +10,7 @@ interface LoginFormProps {
 
 export function LoginForm({ onSuccess, onSwitchToRegister }: LoginFormProps) {
   const { form, formError, isSubmitting } = useLoginForm({ onSuccess });
+  const [mostrar, setMostrar] = useState(false);
 
   return (
     <div className="items-center justify-center w-full max-w-md rounded-xl border border-grafito/15 bg-neutroClaro p-6 text-grafito shadow-md">
@@ -88,24 +91,37 @@ export function LoginForm({ onSuccess, onSwitchToRegister }: LoginFormProps) {
                 >
                   Contraseña
                 </label>
-                <input
-                  id={field.name}
-                  name={field.name}
-                  type="password"
-                  autoComplete="current-password"
-                  value={field.state.value}
-                  onBlur={field.handleBlur}
-                  onChange={(e) => {
-                    field.handleChange(e.target.value);
-                    clearFormServerErrors(form, [field.name]);
-                  }}
-                  className={`mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm text-grafito outline-none transition ${
-                    serverError
-                      ? "border-peligro focus:border-peligro"
-                      : "border-grafito/25 focus:border-azulAcero"
-                  }`}
-                  placeholder="••••••••"
-                />
+                <div className="flex mt-1 w-full">
+                  <input
+                    id={field.name}
+                    name={field.name}
+                    type={mostrar ? "text" : "password"}
+                    autoComplete="current-password"
+                    value={field.state.value}
+                    onBlur={field.handleBlur}
+                    onChange={(e) => {
+                      field.handleChange(e.target.value);
+                      clearFormServerErrors(form, [field.name]);
+                    }}
+                    className={`flex-1 bg-whitetext-sm px-3 py-2 outline-none transition rounded-l-lg border ${
+                      serverError
+                        ? "border-peligro focus:border-peligro"
+                        : "border-grafito/25 focus:border-azulAcero"
+                    }`}
+                    placeholder="••••••••"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setMostrar((prev) => !prev)}
+                    aria-pressed={mostrar}
+                    aria-label={
+                      mostrar ? "Ocultar contraseña" : "Mostrar contraseña"
+                    }
+                    className="p-2 bg-azulAcero/30 rounded-r-lg text-grafito"
+                  >
+                    {mostrar ? <EyeOff size={20} /> : <Eye size={20} />}
+                  </button>
+                </div>
                 {serverError && (
                   <p className="mt-1 text-xs font-medium text-peligro">
                     {serverError}

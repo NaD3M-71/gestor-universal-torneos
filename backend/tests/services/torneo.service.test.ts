@@ -627,22 +627,22 @@ describe('obtenerTorneo', () => {
     });
   });
 
-  it('responde 404 si el torneo es de otro organizador', async () => {
+  it('responde 403 si el torneo es de otro organizador', async () => {
     buscarMock.mockResolvedValue({ ...torneoLiga, creadorId: 99 });
 
     await expect(obtenerTorneo(1, USUARIO_ID)).rejects.toMatchObject({
-      statusCode: 404,
+      statusCode: 403,
     });
   });
 });
 
 describe('actualizarTorneo', () => {
-  it('responde 404 y no modifica nada si el torneo es de otro organizador', async () => {
+  it('responde 403 y no modifica nada si el torneo es de otro organizador', async () => {
     buscarMock.mockResolvedValue({ ...torneoLiga, creadorId: 99 });
 
     await expect(
       actualizarTorneo(1, USUARIO_ID, { nombre: 'Otro' })
-    ).rejects.toMatchObject({ statusCode: 404 });
+    ).rejects.toMatchObject({ statusCode: 403 });
     expect(actualizarMock).not.toHaveBeenCalled();
   });
 
@@ -948,11 +948,11 @@ describe('eliminarTorneo', () => {
     expect(eliminarMock).toHaveBeenCalledWith(1);
   });
 
-  it('responde 404 y no borra si el torneo es de otro organizador', async () => {
+  it('responde 403 y no borra si el torneo es de otro organizador', async () => {
     buscarMock.mockResolvedValue({ ...torneoLiga, creadorId: 99 });
 
     await expect(eliminarTorneo(1, USUARIO_ID)).rejects.toMatchObject({
-      statusCode: 404,
+      statusCode: 403,
     });
     expect(eliminarMock).not.toHaveBeenCalled();
   });
@@ -1130,11 +1130,11 @@ describe('iniciarTorneo', () => {
     expect(iniciarMock).not.toHaveBeenCalled();
   });
 
-  it('responde 404 y no inicia nada si el torneo es de otro organizador', async () => {
+  it('responde 403 y no inicia nada si el torneo es de otro organizador', async () => {
     buscarMock.mockResolvedValue({ ...torneoLiga, creadorId: 99 });
 
     await expect(iniciarTorneo(1, USUARIO_ID)).rejects.toMatchObject({
-      statusCode: 404,
+      statusCode: 403,
     });
     expect(iniciarMock).not.toHaveBeenCalled();
   });
