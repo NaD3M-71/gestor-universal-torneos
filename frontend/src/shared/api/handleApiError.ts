@@ -148,18 +148,26 @@ export function getApiErrorStatus(error: unknown): number | undefined {
  * y devolver una instancia lista de `ApiClientError`. Se llama desde el
  * interceptor de respuesta de Axios.
  */
-export function handleApiError(error: unknown): ApiClientError {
+export interface HandleApiErrorOptions {
+  silentStatuses?: number[];
+}
+
+export function handleApiError(
+  error: unknown,
+  options?: HandleApiErrorOptions,
+): ApiClientError {
   const { message, status, fieldErrors } = extractApiErrorMessage(error);
+  const isSilentStatus =
+    status !== undefined && options?.silentStatuses?.includes(status);
 
-  if (!axios.isAxiosError(error)) {
-    console.error("[api] Error no-HTTP:", error);
-  } else if (status !== undefined && status >= 500) {
-    // Errores 5xx: fallas del servidor que conviene destacar en rojo
-    console.error("[api] Error interno del servidor:", { status, message });
-  } else {
-    // Errores 4xx o de red: advertencia
-    console.warn("[api] Error HTTP:", { status, message, fieldErrors });
+  if (!isSilentStatus) {
+    if (!axios.isAxiosError(error)) {
+      console.error("[api] Error no-HTTP:", error);
+    } else if (status !== undefined && status >= 500) {
+      console.error("[api] Error interno del servidor:", { status, message });
+    } else {
+      console.warn("[api] Error HTTP:", { status, message, fieldErrors });
+    }
   }
-
   return new ApiClientError(message, { status, fieldErrors, cause: error });
 }

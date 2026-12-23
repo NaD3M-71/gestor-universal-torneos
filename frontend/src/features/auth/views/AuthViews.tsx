@@ -21,7 +21,7 @@ export function RegisterView() {
   return (
     <div className="flex flex-1 items-center justify-center p-4">
       <RegisterForm
-        onSuccess={() => navigate("/torneos", { replace: true })}
+        onSuccess={() => navigate("/login", { replace: true })}
         onSwitchToLogin={() => navigate("/login")}
       />
     </div>

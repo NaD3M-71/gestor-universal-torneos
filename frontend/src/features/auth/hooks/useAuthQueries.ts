@@ -74,8 +74,8 @@ export function useLoginMutation() {
  * Mutación para registrar un nuevo organizador (`POST /api/auth/registro`).
  */
 export function useRegisterMutation() {
-  const queryClient = useQueryClient();
-  const setUsuario = useAuthStore((state) => state.setUsuario);
+  //const queryClient = useQueryClient();
+  //const setUsuario = useAuthStore((state) => state.setUsuario);
   const setError = useAuthStore((state) => state.setError);
 
   return useMutation<UsuarioPublico, Error, DatosRegistro>({
@@ -83,9 +83,9 @@ export function useRegisterMutation() {
     onMutate: () => {
       setError(null);
     },
-    onSuccess: (usuario) => {
-      setUsuario(usuario);
-      queryClient.setQueryData(authQueryKeys.currentUser(), usuario);
+    onSuccess: () => {
+      //setUsuario(usuario);
+      //queryClient.setQueryData(authQueryKeys.currentUser(), usuario);
       feedback.success(
         "Tu cuenta de organizador fue creada correctamente.",
         "Registro completado",

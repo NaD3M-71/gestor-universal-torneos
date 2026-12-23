@@ -1,6 +1,13 @@
 import axios, { type AxiosError } from "axios";
 import { handleApiError } from "./handleApiError";
 
+declare module "axios" {
+  export interface AxiosRequestConfig {
+    /** Evita loguear en consola los estados HTTP indicados (p. ej. [401]). */
+    silentStatuses?: number[];
+  }
+}
+
 export const API_URL = (
   import.meta.env.VITE_API_URL || "http://localhost:3000/api"
 ).replace(/\/$/, "");
@@ -13,6 +20,7 @@ export const API_URL = (
  * `authStore` directamente acá para evitar dependencias circulares:
  * `authStore` -> `auth.service` -> `axiosClient` -> `authStore`.
  */
+
 let onSessionExpired: (() => void) | null = null;
 
 /**
@@ -53,7 +61,8 @@ export const axiosClient = axios.create({
 axiosClient.interceptors.response.use(
   (response) => response,
   (error: AxiosError) => {
-    const normalizedError = handleApiError(error);
+    const silentStatuses = error.config?.silentStatuses;
+    const normalizedError = handleApiError(error, { silentStatuses });
     const status = normalizedError.status;
     const requestUrl = error.config?.url ?? "";
 
