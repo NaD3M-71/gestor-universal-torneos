@@ -1,0 +1,37 @@
+# Imagen de produccion: un solo contenedor con la API y el frontend compilado
+
+# Etapa 1: compilar el frontend
+FROM node:24-alpine AS frontend
+
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+RUN corepack enable && corepack prepare pnpm@10.33.2 --activate
+
+WORKDIR /app
+COPY frontend/package.json frontend/pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
+COPY frontend/ .
+
+# La API se sirve desde el mismo dominio, asi que alcanza con una ruta relativa
+ENV VITE_API_URL=/api
+RUN pnpm build
+
+# Etapa 2: backend, mas los archivos compilados de la etapa anterior
+FROM node:24-alpine
+
+# Prisma necesita openssl para crear las tablas
+RUN apk add --no-cache openssl
+
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+RUN corepack enable && corepack prepare pnpm@10.33.2 --activate
+
+WORKDIR /app
+COPY backend/package.json backend/pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
+COPY backend/ .
+COPY --from=frontend /app/dist ./public
+
+ENV NODE_ENV=production
+EXPOSE 3000
+
+# Se ejecuta con tsx porque resuelve los alias de tsconfig.json
+CMD ["node", "--import", "tsx", "src/server.ts"]

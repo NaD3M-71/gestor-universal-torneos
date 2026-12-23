@@ -1,0 +1,5 @@
+# Solo para probar la version de produccion en la PC. No se usa en el VPS.
+services:
+  torneos:
+    ports:
+      - "127.0.0.1:3000:3000"

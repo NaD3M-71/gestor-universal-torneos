@@ -1,0 +1,50 @@
+# Produccion: la app y su base de datos. Se usa en el VPS.
+name: gestor-torneos
+
+services:
+  torneos:
+    build:
+      context: .
+      dockerfile: Dockerfile.prod
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - DATABASE_URL=postgresql://torneos:${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en .env}@torneos-db:5432/gestor_torneos
+      - JWT_SECRET=${JWT_SECRET:?Falta JWT_SECRET en .env}
+    depends_on:
+      torneos-db:
+        condition: service_healthy
+    networks:
+      - interna
+      - caddy
+
+  # Se llama torneos-db y no db para no confundirse con la base del portfolio
+  torneos-db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=torneos
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en .env}
+      - POSTGRES_DB=gestor_torneos
+    mem_limit: 256m
+    volumes:
+      # Los datos quedan en un volumen: sobreviven al borrar el contenedor
+      - datos_torneos:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U torneos -d gestor_torneos"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - interna
+
+volumes:
+  datos_torneos:
+
+networks:
+  interna:
+  # Red que ya existe en el VPS, donde esta Caddy
+  caddy:
+    external: true
+    name: gscode_default

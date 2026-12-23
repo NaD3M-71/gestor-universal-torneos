@@ -1,0 +1,9 @@
+# Se usa al construir Dockerfile.prod (contexto: la raiz del repo)
+**/node_modules
+**/dist
+**/coverage
+**/.env
+**/*.env
+**/*.log
+.git
+docs

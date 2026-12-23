@@ -7,7 +7,7 @@ const globalForPrisma = globalThis as unknown as { prisma: PrismaClient };
 const createPrismaClient = () => {
   const pool = new Pool({
     connectionString: process.env.DATABASE_URL,
-    max: process.env.NODE_ENV === 'production' ? 1 : 10,
+    max: process.env.NODE_ENV === 'production' ? 5 : 10,
     idleTimeoutMillis: 60000,
     connectionTimeoutMillis: 10000,
   });
