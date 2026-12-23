@@ -160,7 +160,7 @@ src/
 
 Requisitos previos:
 
-* Node.js (versión 20.x recomendada, la misma que usan los contenedores)
+* Node.js (20.19 o superior; los contenedores usan la versión 24)
 * pnpm (backend) y npm o pnpm (frontend)
 * Git
 * Docker y Docker Compose (opcional)
@@ -186,26 +186,26 @@ DATABASE_URL=postgresql://postgres:tu_contraseña@localhost:5432/gestor_torneos
 
 3. Crear las tablas: con `pnpm db:push` (sección 7.4), o ejecutando a mano los scripts SQL de `backend/migrations/`: `01_crear_base.sql` (crea la base) y `02_crear_tablas.sql` (crea los tipos, las tablas y sus relaciones).
 
-### 7.3. Ejecución con Docker Compose
+### 7.3. Ejecución con Docker Compose (desarrollo)
 
-Requiere la base local de la sección 7.2 ya creada y con las tablas cargadas. Las variables se toman del archivo `.env` de la raíz (`DATABASE_URL` y `JWT_SECRET`).
+Requiere Docker con Compose 2.23 o superior y la base local de la sección 7.2 ya creada y con las tablas cargadas. Las variables se toman del archivo `.env` de la raíz (`DATABASE_URL_DOCKER` y `JWT_SECRET`).
 
-Dentro de un contenedor, `localhost` es el propio contenedor y no tu equipo. Por eso, para usar Docker, el host de `DATABASE_URL` tiene que ser `host.docker.internal`:
+Dentro de un contenedor, `localhost` es el propio contenedor y no tu equipo. Por eso Docker usa una variable aparte, con `host.docker.internal` como host, y `DATABASE_URL` sigue sirviendo para la ejecución manual:
 
 ```text
-DATABASE_URL=postgresql://postgres:tu_contraseña@host.docker.internal:5432/gestor_torneos
+DATABASE_URL_DOCKER=postgresql://postgres:tu_contraseña@host.docker.internal:5432/gestor_torneos
 ```
-
-PostgreSQL también tiene que aceptar conexiones que no vengan de `localhost` (parámetro `listen_addresses` en `postgresql.conf` y el acceso correspondiente en `pg_hba.conf`). Durante el desarrollo, la forma más simple de trabajar es la ejecución manual (sección 7.4).
 
 Levantar los servicios:
 
 ```bash
-docker compose up --build
+docker compose up --build --watch
 ```
 
 * Backend: http://localhost:3000
 * Frontend: http://localhost:5173
+
+La opción `--watch` copia al contenedor los cambios hechos en `backend/src` y `frontend/src`. Para detener todo: `Ctrl + C` y luego `docker compose down`.
 
 ### 7.4. Ejecución manual
 
