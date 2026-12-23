@@ -39,7 +39,9 @@ export const authService = {
 
   /** Obtiene el usuario autenticado a partir de la cookie de sesión actual. */
   async getCurrentUser(): Promise<UsuarioPublico> {
-    const { data } = await axiosClient.get<RespuestaUsuario>("/auth/me");
+    const { data } = await axiosClient.get<RespuestaUsuario>("/auth/me", {
+      silentStatuses: [401],
+    });
     return data.usuario;
   },
 };
