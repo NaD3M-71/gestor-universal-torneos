@@ -12,8 +12,8 @@ Plataforma web liviana, flexible y parametrizable para la creación, administrac
 * **Giuliano Scaglioni** — Legajo N.º 5736
 * **Repositorio oficial:** [NaD3M-71/gestor-universal-torneos](https://github.com/NaD3M-71/gestor-universal-torneos)
 * **Información sobre el proyecto:** [Documentación](https://docs.google.com/document/d/1wcfEi0k6lRXvkXz3U1VIwWug3rMm2PTdA2qAD4PgT-Y/edit?usp=sharing)
-* **Documentación del proyecto:** [Documento del TFI](........)
-- **Sistema desplegado:** *(.......)*
+* **Documentación del proyecto:** [Documento del TFI](https://docs.google.com/document/d/1ykHo8Rmt6ZLb-ItGR_ox3KUZIMnO_Lc47mpV5LgnlHM/edit?usp=sharing)
+- **Sistema desplegado:** [torneos.gscode.com.ar](https://torneos.gscode.com.ar/)
 - **Video de presentación:** *(.....)*
 ---
 
@@ -35,7 +35,7 @@ El sistema implementa una **Arquitectura Desacoplada (API REST + SPA)** con el p
 
 - **Frontend (Vista):** React + TypeScript + Vite + Tailwind CSS + TanStack Query / TanStack Table.
 - **Backend (Controlador):** Node.js + Express + TypeScript.
-- **Base de Datos (Modelo):** Motor relacional SQL accedido mediante el ORM Prisma, con restricciones referenciales en cascada y consultas de agregación para las tablas de posiciones (PostgreSQL en local y Supabase para entorno de nube/despliegue).
+- **Base de Datos (Modelo):** Motor relacional SQL accedido mediante el ORM Prisma, con restricciones referenciales en cascada y consultas de agregación para las tablas de posiciones (tanto en entorno local como en el VPS de producción).
 - **Autenticación:** JSON Web Tokens (JWT) y cookies para la gestión de sesiones de organizadores.
 - **Pruebas y Calidad:** Suites de pruebas automatizadas y control de tipos/linting.
 - **DevOps:** Contenerización con Docker y Docker Compose; control de versiones en GitHub.
@@ -164,7 +164,7 @@ Requisitos previos:
 * pnpm (backend) y npm o pnpm (frontend)
 * Git
 * Docker y Docker Compose (opcional)
-* PostgreSQL instalado en tu equipo (durante el desarrollo se usa una base local; Supabase se incorpora al final del proyecto)
+* PostgreSQL instalado en tu equipo (en producción la base también corre en PostgreSQL dentro del VPS)
 
 ### 7.1. Clonar el repositorio
 
@@ -175,7 +175,7 @@ cd gestor-universal-torneos
 
 ### 7.2. Base de datos local
 
-Durante el desarrollo cada integrante usa una base PostgreSQL instalada en su propio equipo. Supabase se incorpora recién al final del proyecto; para ese cambio alcanza con modificar `DATABASE_URL`, porque el backend no necesita otra configuración.
+Durante el desarrollo cada integrante usa una base PostgreSQL instalada en su propio equipo. Para apuntar a la base de producción en el VPS, alcanza con modificar la variable`DATABASE_URL`, porque el backend no necesita otra configuración.
 
 1. Crear una base vacía, por ejemplo `gestor_torneos` (desde pgAdmin, o con `createdb -U postgres gestor_torneos`).
 2. Copiar `.env.example` a `.env` en la raíz del repositorio y completar `DATABASE_URL` con tu usuario y contraseña:
